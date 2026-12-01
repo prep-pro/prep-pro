@@ -96,6 +96,8 @@ input.who,input.add{height:42px;background:var(--card2)}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chip{min-height:40px;padding:0 14px;border-radius:20px;border:2px solid var(--line);background:var(--card);color:var(--fg);font:500 14px Barlow,sans-serif}
 .chip.on{border-color:var(--acc);background:#2A1A10}
+.comcard{flex-direction:row;align-items:center;gap:14px;text-align:left;width:100%;cursor:pointer;color:var(--fg);font:inherit}
+.comico{font-size:26px;width:44px;height:44px;border-radius:12px;background:#2A1A10;display:grid;place-items:center;flex:none}
 .chip.xs{min-height:34px;padding:0 11px;font-size:13px;border-width:1px}
 .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .opt{text-align:left;border:2px solid var(--line);background:var(--card);border-radius:14px;padding:12px 14px;color:var(--fg);display:flex;flex-direction:column;gap:3px}
@@ -235,7 +237,7 @@ const TIPO_COR = { peca: ['#10273A', '#8CCBF7'], mao_de_obra: ['#3A3010', '#FFD6
 const COLORS = ['#9A2A2A','#C9A227','#2D5F94','#2E8B57','#7A4FB5','#D2691E'];
 
 const S = { user: null, view: 'loading', mode: 'entrar', projects: [], cars: [], draft: null, step: 1, P: null, tab: 'marchas', gview: 'lista', phase: null, busy: false, armed: null, form: null, pick: { brand: '', q: '' }, pickOpen: false };
-const APP_VERSION = '10.6';
+const APP_VERSION = '10.7';
 const LOGO = `<span class="lgt">PREP-PRO<b>.APP</b></span><svg class="vento" viewBox="748 84 222 152" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="11" stroke-linecap="round"><path d="M760,132 H870 a22,22 0 1 0 -22,-22"/><path d="M770,168 H930 a26,26 0 1 1 -26,26"/><path d="M760,204 H850"/></g></svg>`;
 const $app = document.getElementById('app');
 // Barra fina no topo enquanto algo carrega
@@ -286,7 +288,9 @@ async function init() {
   const pub = new URLSearchParams(location.search).get('p');
   registrarVisita(pub);
   if (pub && /^[a-z0-9]{6,20}$/.test(pub)) return openPublico(pub);
-  if (S.user) await loadGarage(); else { S.view = 'login'; render(); }
+  const querComunidade = new URLSearchParams(location.search).has('comunidade');
+  if (S.user) await loadGarage(); else if (!querComunidade) { S.view = 'login'; render(); }
+  if (querComunidade && (!S.user || S.view === 'garage')) return openComunidade();
 }
 
 // ---------------- Sugestões e erros ----------------
@@ -387,6 +391,7 @@ function viewLogin() {
   <div class="brand">${LOGO}</div>
   <h1 style="font-size:40px">Todo carro preparado começou como um sonho.</h1>
   <p class="mut">As 5 Marchas: do sonho ao carro pronto, na ordem certa.</p>
+  <button class="link" id="comunidade" style="align-self:flex-start;padding:2px 0;font-weight:600">🏁 Ver projetos da comunidade ›</button>
   <div class="col" style="margin-top:8px">
     ${signup ? `<div class="row between" style="align-items:center"><h2 style="margin:0">Criar conta</h2><button class="link" data-mode="entrar" style="padding:4px 0">‹ Voltar para entrar</button></div>` : ''}
     ${googleBtn()}
@@ -508,6 +513,7 @@ function viewGarage() {
       <p class="tiny mut" style="margin:0">Ainda não tem o carro? Sem problema: dá para planejar o sonho antes de comprar.</p>
       <button class="btn" id="novo">COMEÇAR MEU PROJETO</button>
     </div>`}
+  <button class="card pcard comcard" id="comunidade"><span class="comico">🏁</span><span class="col" style="gap:2px;flex:1;min-width:0"><b>Comunidade</b><span class="small mut">${S.projects.some(p => p.publico) ? 'Veja os projetos da galera' : 'Veja os projetos da galera e mostre o seu'}</span></span><span style="color:var(--acc2);font-size:24px;line-height:1">›</span></button>
   ${cuponsCard()}
   ${S.projects.length ? bannerCard(bannerFor('garagem')) : ''}`;
 }
@@ -1816,22 +1822,29 @@ async function openPublico(slug) {
   S.view = 'publico'; render();
   const { data, error } = await sb.rpc('projeto_publico', { p_slug: slug });
   S.pub = error ? { erro: true } : (data || { erro: true }); S.pubSlug = slug; render();
-  if (!S.pub.erro) track('publico_visita', { slug: String(slug).slice(0, 20) });
+  if (S.pub.erro) return;
+  track('publico_visita', { slug: String(slug).slice(0, 20) });
+  const capa = S.pub.capa; if (!capa) return;
+  let u = S.comCapas && S.comCapas[capa];
+  if (!u) { const r = await sb.storage.from('diario').createSignedUrl(capa, 3600).catch(() => null); u = r && r.data && r.data.signedUrl; }
+  if (u && S.pub && S.pub.capa === capa) { S.pub.capaUrl = u; if (S.view === 'publico') render(); }
 }
 function viewPublico() {
   const d = S.pub;
   if (!d) return '<div class="center mut">Carregando…</div>';
   const cta = `<button class="btn" id="pubgo">${S.user ? 'IR PARA MINHA GARAGEM' : 'MONTAR O MEU PROJETO GRÁTIS'}</button>`;
-  if (d.erro) return `<div class="brand">${LOGO}</div><h1>Projeto não encontrado</h1><p class="mut">O dono pode ter desligado o link.</p>${cta}`;
+  const topo = S.pubFrom === 'comunidade' ? `<div class="row"><button class="icon-btn" id="pubback" aria-label="Voltar para a Comunidade">${back}</button><span class="small mut">Comunidade</span></div>` : `<div class="brand">${LOGO}</div>`;
+  const maisCom = `<button class="btn ghost" id="comunidade">🏁 Ver mais projetos da comunidade</button>`;
+  if (d.erro) return `${topo}<h1>Projeto não encontrado</h1><p class="mut">O dono pode ter desligado o link.</p>${cta}${maisCom}`;
   const itens = d.stages.filter(s => !s.legal).flatMap(s => s.itens), feitos = itens.filter(i => i.status === 'instalado').length, pct = itens.length ? Math.round(feitos / itens.length * 100) : 0;
   const dy = d.dyno || [], d0 = dy[0], d1 = dy.length > 1 ? dy[dy.length - 1] : null;
   const ganho = d0 && d1 && num(d0.cv) ? Math.round((num(d1.cv) / num(d0.cv) - 1) * 100) : null;
-  return `<div class="brand">${LOGO}</div>
+  return `${topo}
   <div class="card" style="gap:8px;border-color:#5A3520">
     <span class="tiny" style="color:var(--acc2);font-weight:700;letter-spacing:2px">PROJETO DE ${esc(String(d.dono || '').toUpperCase())}</span>
     <h1 style="font-size:36px;margin:0">${esc(d.nome)}</h1>
     <span class="small mut">${esc([d.carro || 'Carro do sonho', d.ano].filter(Boolean).join(' · '))} · ${esc(goalName(d.objetivo))}</span>
-    <div class="row" style="justify-content:center;margin:8px 0">${silhueta(d.tipo || 'outro')}</div>
+    ${d.capaUrl ? `<div class="hero foto" style="background-image:url('${esc(d.capaUrl)}');height:210px;margin:6px 0"></div>` : `<div class="row" style="justify-content:center;margin:8px 0">${silhueta(d.tipo || 'outro')}</div>`}
     <div class="row between"><b>${feitos} de ${itens.length} itens instalados</b><span class="small" style="color:var(--acc2)">${pct}%</span></div>
     <div style="height:10px;background:var(--card2);border-radius:6px;overflow:hidden"><i style="display:block;height:100%;width:${pct}%;background:var(--acc)"></i></div>
   </div>
@@ -1847,7 +1860,77 @@ function viewPublico() {
     <span class="tiny mut">Links de parceiros: o prep-pro.app pode receber comissão, sem custo a mais para você.</span></div>` : ''}
   ${d.stages.map(s => `<div class="card" style="gap:4px"><b>${esc(s.nome)}</b>${s.itens.map(i => `<div class="row" style="gap:10px;padding:4px 0"><span style="width:18px;text-align:center">${ST_ICO[i.status] || ST_ICO.lista}</span><span class="small">${esc(i.nome)}</span></div>`).join('')}</div>`).join('')}
   <div class="card" style="gap:6px;text-align:center"><b>Todo carro preparado começou como um sonho.</b><span class="small mut">Planeje o seu com As 5 Marchas: orçamento, gastos, preparadores e dinamômetro num só lugar.</span></div>
-  ${cta}`;
+  ${cta}${maisCom}`;
+}
+
+// ---------------- Comunidade: projetos que os donos deixaram públicos ----------------
+const COM_PAG = 24;
+function haQuanto(d) {
+  const s = (Date.now() - new Date(d)) / 1000; if (!(s >= 0)) return '';
+  if (s < 3600) return 'atualizado agora há pouco'; if (s < 86400) return 'atualizado há ' + Math.floor(s / 3600) + ' h';
+  const dd = Math.floor(s / 86400), m = Math.floor(dd / 30);
+  return 'atualizado ' + (dd === 1 ? 'ontem' : dd < 30 ? 'há ' + dd + ' dias' : dd < 365 ? 'há ' + m + (m === 1 ? ' mês' : ' meses') : 'há mais de um ano');
+}
+async function openComunidade(filtro) {
+  const mudou = filtro !== undefined && (filtro || null) !== (S.comFiltro || null);
+  if (filtro !== undefined) S.comFiltro = filtro || null;
+  if (mudou) S.com = null;
+  S.view = 'comunidade'; S.pubFrom = null; history.replaceState(null, '', '/?comunidade'); render();
+  if (!mudou) window.scrollTo(0, 0);
+  if (!S.comTrack) { S.comTrack = 1; track('comunidade_visita'); }
+  if (!S.com) await carregarComunidade(true);
+}
+async function carregarComunidade(reset) {
+  if (S.comCarregando) return;
+  const off = reset ? 0 : (S.com || []).length, filtro = S.comFiltro || null;
+  S.comCarregando = true; if (!reset) render();
+  const { data, error } = await sb.rpc('comunidade', { p_limite: COM_PAG, p_offset: off, p_objetivo: filtro });
+  S.comCarregando = false;
+  if (filtro !== (S.comFiltro || null)) return;
+  if (error) { console.error(error); S.comErro = true; S.com = S.com || []; if (S.view === 'comunidade') render(); return; }
+  S.comErro = false;
+  const novos = Array.isArray(data) ? data : [];
+  S.com = reset ? novos : (S.com || []).concat(novos); S.comFim = novos.length < COM_PAG;
+  if (S.view === 'comunidade') render();
+  S.comCapas = S.comCapas || {};
+  const paths = [...new Set(novos.map(x => x.capa).filter(p => p && !S.comCapas[p]))];
+  if (!paths.length) return;
+  const { data: sg } = await sb.storage.from('diario').createSignedUrls(paths, 3600).catch(() => ({}));
+  (sg || []).forEach(s => { if (s.signedUrl) S.comCapas[s.path] = s.signedUrl; });
+  if (S.view === 'comunidade') render();
+}
+async function publicarNaComunidade(pid) {
+  const p = (S.projects || []).find(x => x.id === pid); if (!p) return;
+  if (!(await saveProjById(pid, { publico: true }))) return;
+  p.publico = true; track('compartilhar', { detalhe: 'publicou na comunidade' });
+  toast('Seu projeto está na Comunidade ✓'); S.com = null; render(); await carregarComunidade(true);
+}
+function cardComunidade(x) {
+  const foto = x.capa && S.comCapas && S.comCapas[x.capa], pct = x.itens ? Math.round(x.feitos / x.itens * 100) : 0;
+  const dy = x.dyno && x.dyno.n ? x.dyno : null, subiu = dy && dy.n > 1 && num(dy.ultimo) !== num(dy.primeiro);
+  return `<div class="card pcard gcard" data-pubslug="${esc(x.slug)}" role="button" tabindex="0" aria-label="Ver o projeto ${esc(x.nome)}">
+    <div class="hero ${foto ? 'foto' : ''}" ${foto ? `style="background-image:url('${esc(foto)}')"` : ''}>
+      ${foto ? '' : silhueta(x.tipo || 'outro')}
+      <span class="hero-marcha">${x.marcha === 6 ? 'Acerto fino' : x.marcha + 'ª marcha'}</span>
+      <div class="hero-txt"><h2>${esc(x.nome)}</h2><span>${esc(x.carro || 'Carro do sonho')} · ${esc(goalName(x.objetivo))}</span></div>
+    </div>
+    <div class="row between small"><span class="mut">por <b style="color:var(--fg)">${esc(x.dono)}</b>${x.uf ? ' · ' + esc(x.uf) : ''}</span><span class="tiny mut">${esc(haQuanto(x.ativo_em))}</span></div>
+    <div class="row between small"><span class="mut">${x.feitos} de ${x.itens} itens instalados</span>${dy ? `<span>${subiu ? `${fmtNum(num(dy.primeiro))} → <b style="color:var(--acc2)">${fmtNum(num(dy.ultimo))} cv</b>` : `<b>${fmtNum(num(dy.ultimo))} cv</b> <span class="mut">medidos</span>`}</span>` : ''}</div>
+    <div class="bar"><i style="width:${pct}%"></i></div>
+  </div>`;
+}
+function viewComunidade() {
+  const L = S.com, meus = S.user ? (S.projects || []) : [], semPub = meus.some(p => p.publico) ? null : meus[0];
+  const chips = [[null, 'Todos'], ...GOALS.map(g => [g[0], g[1]])].map(([k, n]) => `<button class="chip xs ${(S.comFiltro || null) === k ? 'on' : ''}" style="white-space:nowrap;flex:none" data-cfilt="${k || ''}">${esc(n)}</button>`).join('');
+  return `<div class="row"><button class="icon-btn" id="comback" aria-label="Voltar">${back}</button><h1 style="font-size:30px">Comunidade</h1></div>
+  <p class="mut" style="margin-top:-6px;line-height:1.45">Projetos que a galera abriu para todo mundo acompanhar. Inspire-se, veja as peças que cada um usou e quanto o carro evoluiu.</p>
+  ${semPub ? `<div class="card hot" style="gap:8px"><b>Mostre o ${esc(semPub.nome)} aqui</b><span class="small mut" style="line-height:1.4">Aparecem o plano, o andamento, as peças e o dinamômetro. Quanto você gastou só aparece se você liberar.</span><button class="btn sm" data-compub="${semPub.id}">PUBLICAR MEU PROJETO</button></div>` : ''}
+  <div class="chips" style="flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;-webkit-overflow-scrolling:touch">${chips}</div>
+  ${!L ? '<div class="center mut" style="padding:40px 0">Carregando projetos…</div>'
+    : S.comErro && !L.length ? '<div class="card" style="text-align:center;gap:8px"><b>Não consegui carregar agora.</b><span class="small mut">Confira a internet e tente de novo.</span><button class="btn ghost sm" id="commais">Tentar de novo</button></div>'
+    : !L.length ? `<div class="card" style="text-align:center;gap:6px"><b>${S.comFiltro ? 'Nenhum projeto de ' + esc(goalName(S.comFiltro)) + ' ainda.' : 'Nenhum projeto público ainda.'}</b><span class="small mut">Seja o primeiro a mostrar o seu.</span></div>`
+    : L.map(cardComunidade).join('') + (S.comFim ? '' : `<button class="btn ghost" id="commais" ${S.comCarregando ? 'disabled' : ''}>${S.comCarregando ? 'Carregando…' : 'Ver mais projetos'}</button>`)}
+  ${S.user ? '' : '<div class="card" style="gap:8px;text-align:center"><b>Bora montar o seu?</b><span class="small mut">Planeje com As 5 Marchas, controle cada real e mostre a evolução pra galera.</span><button class="btn" id="comcriar">MONTAR O MEU PROJETO GRÁTIS</button></div>'}`;
 }
 
 // ---------------- Plano PRO e cupons ----------------
@@ -2330,7 +2413,7 @@ function chartAcum() {
 function render() {
   const v = S.view; S._bn = 0;
   $app.innerHTML = v === 'login' ? viewLogin() : v === 'newpass' ? viewNewPass() : v === 'garage' ? viewGarage() : v === 'wizard' ? viewWizard() : v === 'project' ? viewProject() : v === 'expense' ? viewForm()
-    : v === 'dyno' ? viewDyno() : v === 'completar' ? viewCompletar() : v === 'perfil' ? viewPerfil() : v === 'planos' ? viewPlanos() : v === 'cupons' ? viewCupons() : v === 'acupom' ? viewCupomForm() : v === 'admin' ? viewAdmin() : v === 'feedback' ? viewFeedback() : v === 'aoffer' ? viewOfferForm() : v === 'abanner' ? viewBannerForm() : v === 'share' ? viewShare() : v === 'publico' ? viewPublico() : '<div class="center mut">Carregando…</div>';
+    : v === 'dyno' ? viewDyno() : v === 'completar' ? viewCompletar() : v === 'perfil' ? viewPerfil() : v === 'planos' ? viewPlanos() : v === 'cupons' ? viewCupons() : v === 'acupom' ? viewCupomForm() : v === 'admin' ? viewAdmin() : v === 'feedback' ? viewFeedback() : v === 'aoffer' ? viewOfferForm() : v === 'abanner' ? viewBannerForm() : v === 'share' ? viewShare() : v === 'publico' ? viewPublico() : v === 'comunidade' ? viewComunidade() : '<div class="center mut">Carregando…</div>';
   $app.insertAdjacentHTML('beforeend', `<footer class="ver">${v !== 'feedback' && v !== 'loading' ? '<button class="link" id="fbabrir" style="font-size:13px;margin-bottom:10px">💬 Enviar sugestão ou erro</button><br>' : ''}prep-pro.app é uma ferramenta da 16X Consultoria Ltda.<br>© ${new Date().getFullYear()} · Todos os direitos reservados · versão ${APP_VERSION}</footer>`);
   if (S.sheet) $app.insertAdjacentHTML('beforeend', viewSheet());
   if (S.modal) $app.insertAdjacentHTML('beforeend', viewModal());
@@ -2357,7 +2440,7 @@ $app.addEventListener('click', async ev => {
     document.getElementById('usohint').style.display = /preparador|loja/.test(usoB.dataset.uso) ? '' : 'none';
     return;
   }
-  const b = ev.target.closest('button,[data-open],[data-phase],[data-goto]'); if (!b) return;
+  const b = ev.target.closest('button,[data-open],[data-phase],[data-goto],[data-pubslug]'); if (!b) return;
   const id = b.id, ds = b.dataset;
   if (ds.capafor) { ev.stopPropagation(); return escolherCapa(ds.capafor); }
   if (ds.offers) return openOffers(ds.offers);
@@ -2457,6 +2540,14 @@ $app.addEventListener('click', async ev => {
   if (id === 'shnative') return shareNative();
   if (id === 'shdown') return shareDown();
   if (id === 'shcopy') return shareCopy();
+  if (id === 'comunidade') return openComunidade();
+  if (id === 'comback') { history.replaceState(null, '', '/'); if (S.user) return loadGarage(); S.view = 'login'; return render(); }
+  if (id === 'commais') { if (!S.com || !S.com.length) { S.com = null; render(); return carregarComunidade(true); } return carregarComunidade(false); }
+  if (id === 'comcriar') { history.replaceState(null, '', '/'); S.view = 'login'; S.mode = 'criar'; return render(); }
+  if (ds.cfilt !== undefined) return openComunidade(ds.cfilt || null);
+  if (ds.compub) return publicarNaComunidade(ds.compub);
+  if (ds.pubslug) { S.pubFrom = 'comunidade'; S.comScroll = window.scrollY; history.replaceState(null, '', '/?p=' + encodeURIComponent(ds.pubslug)); window.scrollTo(0, 0); return openPublico(ds.pubslug); }
+  if (id === 'pubback') { S.pub = null; const y = S.comScroll || 0; await openComunidade(); window.scrollTo(0, y); return; }
   if (id === 'pubgo') { history.replaceState(null, '', '/'); S.pub = null; if (S.user) return loadGarage(); S.view = 'login'; S.mode = 'criar'; return render(); }
   if (ds.phase) {
     // Troca a marcha sem mexer na tela: o câmbio continua onde está e o conteúdo muda embaixo
@@ -2569,6 +2660,7 @@ async function refreshNow() {
   } catch (e) {}
   if (S.view === 'garage') await loadGarage();
   else if (S.view === 'project' && S.P) await openProject(S.P.p.id, true);
+  else if (S.view === 'comunidade') { S.com = null; render(); await carregarComunidade(true); }
   else return;
   toast('Atualizado ✓');
 }
@@ -2580,7 +2672,7 @@ async function refreshNow() {
   let y0 = null, dy = 0, busy = false;
   const typing = () => { const a = document.activeElement; return a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.tagName === 'SELECT'); };
   addEventListener('touchstart', e => {
-    if (busy || window.scrollY > 0 || S.modal || typing() || document.getElementById('splash') || !['garage', 'project'].includes(S.view)) { y0 = null; return; }
+    if (busy || window.scrollY > 0 || S.modal || typing() || document.getElementById('splash') || !['garage', 'project', 'comunidade'].includes(S.view)) { y0 = null; return; }
     y0 = e.touches[0].clientY; dy = 0;
   }, { passive: true });
   addEventListener('touchmove', e => {
