@@ -96,6 +96,12 @@ input.who,input.add{height:42px;background:var(--card2)}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chip{min-height:40px;padding:0 14px;border-radius:20px;border:2px solid var(--line);background:var(--card);color:var(--fg);font:500 14px Barlow,sans-serif}
 .chip.on{border-color:var(--acc);background:#2A1A10}
+.destov{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.72);display:flex;align-items:flex-end;justify-content:center}
+.destcard{position:relative;max-width:520px;width:100%;max-height:92vh;overflow:auto;border-radius:22px 22px 0 0;background:#17191C;padding:18px 18px calc(env(safe-area-inset-bottom) + 18px);gap:10px;border-color:#5A3520}
+.destex{width:62%;max-width:260px;align-self:center;border-radius:14px;box-shadow:0 14px 40px rgba(0,0,0,.5);transform:rotate(-2deg);margin:4px 0 6px}
+.destcard .x{position:absolute;top:10px;right:10px;font-size:24px}
+.destprev{width:100%;max-height:240px;object-fit:cover;border-radius:14px;display:block}
+@media (min-width:600px){.destov{align-items:center}.destcard{border-radius:22px}}
 .comcard{flex-direction:row;align-items:center;gap:14px;text-align:left;width:100%;cursor:pointer;color:var(--fg);font:inherit}
 .comico{font-size:26px;width:44px;height:44px;border-radius:12px;background:#2A1A10;display:grid;place-items:center;flex:none}
 .chip.xs{min-height:34px;padding:0 11px;font-size:13px;border-width:1px}
@@ -237,7 +243,7 @@ const TIPO_COR = { peca: ['#10273A', '#8CCBF7'], mao_de_obra: ['#3A3010', '#FFD6
 const COLORS = ['#9A2A2A','#C9A227','#2D5F94','#2E8B57','#7A4FB5','#D2691E'];
 
 const S = { user: null, view: 'loading', mode: 'entrar', projects: [], cars: [], draft: null, step: 1, P: null, tab: 'marchas', gview: 'lista', phase: null, busy: false, armed: null, form: null, pick: { brand: '', q: '' }, pickOpen: false };
-const APP_VERSION = '10.7';
+const APP_VERSION = '10.8';
 const LOGO = `<span class="lgt">PREP-PRO<b>.APP</b></span><svg class="vento" viewBox="748 84 222 152" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="11" stroke-linecap="round"><path d="M760,132 H870 a22,22 0 1 0 -22,-22"/><path d="M770,168 H930 a26,26 0 1 1 -26,26"/><path d="M760,204 H850"/></g></svg>`;
 const $app = document.getElementById('app');
 // Barra fina no topo enquanto algo carrega
@@ -477,8 +483,10 @@ async function loadGarage() {
   S.projects = data; S.view = 'garage'; render(); loadCapas().catch(() => {});
   try {
     if (S.user.user_metadata && S.user.user_metadata.preparador && !S.prep && !localStorage.getItem('pp_prep_conv')) { localStorage.setItem('pp_prep_conv', '1'); return openPerfil(true); }
+    if (new URLSearchParams(location.search).has('destaque') && S.projects.length) { history.replaceState(null, '', '/'); return abrirPedidoFoto(S.projects[0]); }
     if (!isPro() && !localStorage.getItem('pp_planos_visto')) { localStorage.setItem('pp_planos_visto', '1'); S.planoMotivo = 'Bem-vindo ao prep-pro.app! Você começa no plano grátis. Veja o que o PRO libera:'; return openPlanos(); }
   } catch (e) {}
+  talvezPedirFoto();
 }
 function viewGarage() {
   const cards = S.projects.map(p => {
@@ -503,7 +511,7 @@ function viewGarage() {
     </div>`;
   }).join('');
   return `
-  <div class="row between"><div class="row" style="gap:8px;align-items:center"><div class="brand">${LOGO}</div>${isPro() ? '<span class="tiny" style="border:1px solid var(--acc);color:var(--acc2);border-radius:6px;padding:2px 6px;font-weight:700;letter-spacing:1px">PRO</span>' : '<button class="link" id="verplanos" style="font-size:12px;padding:4px 0">Seja PRO</button>'}</div><div class="row" style="gap:16px"><button class="link" id="perfil" style="color:var(--mut)">Perfil</button>${S.isAdmin ? `<button class="link" id="admin" style="color:var(--mut)">Admin${S.sugNovas ? ` <span style="background:var(--acc);color:#fff;border-radius:9px;padding:1px 6px;font-size:11px;font-weight:700">${S.sugNovas}</span>` : ''}</button>` : ''}<button class="link" id="logout">Sair</button></div></div>
+  <div class="row between"><div class="row" style="gap:8px;align-items:center"><div class="brand">${LOGO}</div>${isPro() ? '<span class="tiny" style="border:1px solid var(--acc);color:var(--acc2);border-radius:6px;padding:2px 6px;font-weight:700;letter-spacing:1px">PRO</span>' : '<button class="link" id="verplanos" style="font-size:12px;padding:4px 0">Seja PRO</button>'}</div><div class="row" style="gap:16px"><button class="link" id="perfil" style="color:var(--mut)">Perfil</button>${S.isAdmin ? `<button class="link" id="admin" style="color:var(--mut)">Admin${(S.sugNovas || 0) + (S.fotoNovas || 0) ? ` <span style="background:var(--acc);color:#fff;border-radius:9px;padding:1px 6px;font-size:11px;font-weight:700">${(S.sugNovas || 0) + (S.fotoNovas || 0)}</span>` : ''}</button>` : ''}<button class="link" id="logout">Sair</button></div></div>
   <h1>Minha garagem</h1>
   ${S.projects.length > 1 || (S.projects[0] && (S.projects[0].project_expenses || []).length) ? (() => { const inv = sumBy(S.projects.flatMap(p => p.project_expenses || []), e => e.valor_realizado); return `<div class="kpis"><div class="kpi"><span>Projetos e sonhos</span><b>${S.projects.length}</b></div><div class="kpi"><span>Investido até agora</span><b>${brl(inv)}</b></div></div>`; })() : ''}
   ${S.projects.length ? cards + '<button class="btn ghost" id="novo">+ Novo projeto ou sonho</button>' : `
@@ -1229,10 +1237,10 @@ async function delDiary(id) {
   if (e?.fotos?.length) sb.storage.from('diario').remove(e.fotos);
   S.P.diary = S.P.diary.filter(x => x.id !== id); render();
 }
-async function shrink(file) {
+async function shrink(file, max = 1600) {
   try {
     const bmp = await createImageBitmap(file);
-    const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+    const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
     const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
     c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
     return await new Promise(r => c.toBlob(r, 'image/jpeg', 0.82));
@@ -1266,6 +1274,7 @@ async function loadCatalog() {
     sb.from('banners').select('*')
   ]);
   S.isAdmin = !!(pf.data && pf.data.is_admin); S.perfil = pf.data || null;
+  if (S.isAdmin) sb.from('destaques').select('id', { count: 'exact', head: true }).eq('status', 'nova').then(r => { const n = r.count || 0; if (n !== S.fotoNovas) { S.fotoNovas = n; if (S.view === 'garage') render(); } }, () => {});
   if (S.isAdmin) sb.from('sugestoes').select('id', { count: 'exact', head: true }).eq('status', 'nova').then(r => { const n = r.count || 0; if (n !== S.sugNovas) { S.sugNovas = n; if (S.view === 'garage') render(); } }, () => {});
   S.offers = of.error ? [] : (of.data || []);
   S.banners = bn.error ? [] : (bn.data || []);
@@ -1349,6 +1358,7 @@ async function openAdmin(tab) {
   if (S.atab === 'usuarios') await loadAdminUsers();
   if (S.atab === 'metricas') await loadMetricas();
   if (S.atab === 'sugestoes') await loadAdminSug();
+  if (S.atab === 'fotos') await loadAdminFotos();
   render();
 }
 function tplItemName(id) { for (const s of S.adminTpl || []) { const t = (s.template_items || []).find(t => t.id === id); if (t) return t.nome; } return ''; }
@@ -1375,6 +1385,8 @@ function viewAdmin() {
     body = viewAdminUsers();
   } else if (t === 'metricas') {
     body = viewMetricas();
+  } else if (t === 'fotos') {
+    body = viewAdminFotos();
   } else if (t === 'sugestoes') {
     body = viewAdminSug();
   } else {
@@ -1388,7 +1400,7 @@ function viewAdmin() {
       <div class="card" style="gap:0;padding:4px 14px"><b style="padding:10px 0">Banners</b>${bn.map(x => `<div class="item"><span class="nm">${esc(x.nome)}</span><b>${x.n}</b></div>`).join('') || '<p class="small mut">Sem banners.</p>'}</div>`;
   }
   return `<div class="row"><button class="icon-btn" id="adback" aria-label="Voltar">${back}</button><h1 style="font-size:30px">Admin</h1></div>
-    <div class="tabs">${[['metricas', 'Métricas'], ['sugestoes', 'Sugestões' + (S.sugNovas ? ' (' + S.sugNovas + ')' : '')], ['ofertas', 'Ofertas'], ['cupons', 'Cupons'], ['parceiros', 'Banners'], ['preparadores', 'Preparad.'], ['usuarios', 'Usuários'], ['cliques', 'Cliques']].map(x => `<button class="${t === x[0] ? 'on' : ''}" data-atab="${x[0]}">${x[1]}</button>`).join('')}</div>
+    <div class="tabs">${[['metricas', 'Métricas'], ['sugestoes', 'Sugestões' + (S.sugNovas ? ' (' + S.sugNovas + ')' : '')], ['fotos', 'Fotos' + (S.fotoNovas ? ' (' + S.fotoNovas + ')' : '')], ['ofertas', 'Ofertas'], ['cupons', 'Cupons'], ['parceiros', 'Banners'], ['preparadores', 'Preparad.'], ['usuarios', 'Usuários'], ['cliques', 'Cliques']].map(x => `<button class="${t === x[0] ? 'on' : ''}" data-atab="${x[0]}">${x[1]}</button>`).join('')}</div>
     ${body}`;
 }
 async function loadMetricas() {
@@ -1861,6 +1873,110 @@ function viewPublico() {
   ${d.stages.map(s => `<div class="card" style="gap:4px"><b>${esc(s.nome)}</b>${s.itens.map(i => `<div class="row" style="gap:10px;padding:4px 0"><span style="width:18px;text-align:center">${ST_ICO[i.status] || ST_ICO.lista}</span><span class="small">${esc(i.nome)}</span></div>`).join('')}</div>`).join('')}
   <div class="card" style="gap:6px;text-align:center"><b>Todo carro preparado começou como um sonho.</b><span class="small mut">Planeje o seu com As 5 Marchas: orçamento, gastos, preparadores e dinamômetro num só lugar.</span></div>
   ${cta}${maisCom}`;
+}
+
+// ---------------- Foto para destaque no Instagram ----------------
+const destKey = () => 'pp_destaque_' + (S.user ? S.user.id : '');
+async function talvezPedirFoto() {
+  try {
+    if (!S.user || S.isAdmin || document.getElementById('destov') || S.view !== 'garage') return;
+    const p = (S.projects || []).find(x => Date.now() - new Date(x.criado_em) > 30 * 60e3); if (!p) return;
+    const v = lsGet(destKey());
+    if (v === 'nunca' || v === 'enviado' || (v && Date.now() - Number(v) < 3 * 864e5)) return;
+    const { data, error } = await sb.from('destaques').select('id').limit(1);
+    if (error) return;
+    if (data && data.length) { lsSet(destKey(), 'enviado'); return; }
+    if (S.view === 'garage' && !document.getElementById('destov')) abrirPedidoFoto(p);
+  } catch (e) {}
+}
+function fecharPedidoFoto(marca) {
+  if (marca) lsSet(destKey(), marca);
+  const ov = document.getElementById('destov'); if (ov) ov.remove();
+  if (S.dest && S.dest.url) URL.revokeObjectURL(S.dest.url); S.dest = null;
+}
+function abrirPedidoFoto(p) {
+  if (document.getElementById('destov')) return;
+  S.dest = { pid: p.id, file: null, url: null };
+  const projs = S.projects || [];
+  document.body.insertAdjacentHTML('beforeend', `<div id="destov" class="destov" role="dialog" aria-modal="true" aria-labelledby="desttit">
+  <div class="card destcard">
+    <button class="x" id="destx" aria-label="Fechar">×</button>
+    <img src="/exemplo-destaque.jpg" alt="Exemplo: post do Caminhãozinho no Instagram do prep-pro.app" class="destex">
+    <span class="tiny" style="color:var(--acc2);font-weight:700;letter-spacing:2px">PROJETO EM DESTAQUE</span>
+    <h2 id="desttit" style="margin:0">Seu ${esc(p.nome)} no Instagram do prep-pro.app 📸</h2>
+    <span class="small mut" style="line-height:1.45">Manda uma foto do seu carro, pode ser com você junto. A gente monta um post como esse, com os números do seu projeto, e publica no nosso Instagram marcando você.</span>
+    ${projs.length > 1 ? `<label class="f">Qual projeto?<select id="destproj">${projs.map(x => `<option value="${x.id}" ${x.id === p.id ? 'selected' : ''}>${esc(x.nome)}</option>`).join('')}</select></label>` : ''}
+    <input type="file" id="destfile" accept="image/*" style="display:none">
+    <div id="destprev"></div>
+    <button class="btn ghost" id="destescolher">📷 Escolher a foto</button>
+    <label class="f">Seu Instagram, para marcarmos<input id="destig" placeholder="@seuperfil" maxlength="40" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
+    <label class="row" style="gap:12px;align-items:flex-start"><input id="destok" type="checkbox" style="width:22px;height:22px;accent-color:var(--acc);flex:none;margin-top:1px"><span class="small" style="line-height:1.4">Autorizo o prep-pro.app a publicar esta foto e os dados do projeto (nome, carro, marcha e potência) no Instagram e nas redes do app. Valores gastos não são divulgados.</span></label>
+    <button class="btn" id="destenviar">ENVIAR FOTO</button>
+    <div class="row between"><button class="link" id="destdepois" style="color:var(--mut);padding:6px 0">Agora não</button><button class="link" id="destnunca" style="color:var(--mut);padding:6px 0">Não quero participar</button></div>
+  </div></div>`);
+  const ov = document.getElementById('destov'), inp = document.getElementById('destfile');
+  inp.addEventListener('change', () => {
+    const f = inp.files && inp.files[0]; if (!f || !S.dest) return;
+    if (S.dest.url) URL.revokeObjectURL(S.dest.url);
+    S.dest.file = f; S.dest.url = URL.createObjectURL(f);
+    document.getElementById('destprev').innerHTML = `<img class="destprev" src="${S.dest.url}" alt="Foto escolhida">`;
+    document.getElementById('destescolher').textContent = '📷 Trocar a foto';
+  });
+  ov.addEventListener('click', e => {
+    if (e.target === ov) return fecharPedidoFoto(String(Date.now()));
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.id === 'destx' || b.id === 'destdepois') return fecharPedidoFoto(String(Date.now()));
+    if (b.id === 'destnunca') { fecharPedidoFoto('nunca'); return toast('Tudo bem, não perguntamos mais.'); }
+    if (b.id === 'destescolher') return inp.click();
+    if (b.id === 'destenviar') return enviarFotoDestaque(b);
+  });
+}
+async function enviarFotoDestaque(btn) {
+  const d = S.dest; if (!d) return;
+  if (!d.file) return toast('Escolha a foto do carro');
+  if (!document.getElementById('destok').checked) return toast('Marque a autorização para podermos publicar');
+  const pid = (document.getElementById('destproj') || {}).value || d.pid;
+  let ig = (document.getElementById('destig').value || '').trim().replace(/^@+/, '').replace(/[^\w.]/g, '').slice(0, 30);
+  ig = ig ? '@' + ig : null;
+  btn.disabled = true; btn.textContent = 'ENVIANDO…';
+  try {
+    const blob = await shrink(d.file, 2400), path = `${S.user.id}/${pid}/destaque-${Date.now()}.jpg`;
+    const up = await sb.storage.from('diario').upload(path, blob, { contentType: 'image/jpeg' }); if (up.error) throw up.error;
+    const { error } = await sb.from('destaques').insert({ project_id: pid, foto: path, instagram: ig, autoriza: true }); if (error) throw error;
+    const p = (S.projects || []).find(x => x.id === pid);
+    if (p && !p.capa && (await saveProjById(pid, { capa: path }))) { p.capa = path; loadCapas().catch(() => {}); }
+    fecharPedidoFoto('enviado'); toast('Foto enviada! Avisamos quando o post sair 🙌');
+  } catch (e) { btn.disabled = false; btn.textContent = 'ENVIAR FOTO'; fail(e); }
+}
+// Admin · fotos para destaque
+async function loadAdminFotos() {
+  const { data, error } = await sb.rpc('admin_destaques');
+  S.aFotos = error ? [] : (data || []); S.fotoNovas = S.aFotos.filter(x => x.status === 'nova').length;
+  S.aFotoUrl = S.aFotoUrl || {};
+  const paths = [...new Set(S.aFotos.map(x => x.foto).filter(p => p && !S.aFotoUrl[p]))];
+  if (paths.length) { const { data: sg } = await sb.storage.from('diario').createSignedUrls(paths, 3600); (sg || []).forEach(s => { if (s.signedUrl) S.aFotoUrl[s.path] = s.signedUrl; }); }
+}
+function viewAdminFotos() {
+  const filtro = S.aFotoF || 'nova', lst = (S.aFotos || []).filter(x => filtro === 'todas' || x.status === filtro);
+  return `<div class="row" style="gap:8px">${[['nova', 'Novas'], ['postado', 'Postadas'], ['todas', 'Todas']].map(x => `<button class="btn ${filtro === x[0] ? 'sm' : 'ghost sm'}" data-afotof="${x[0]}" style="flex:1">${x[1]}</button>`).join('')}</div>
+  ${lst.map(x => { const u = S.aFotoUrl[x.foto], zap = x.celular ? String(x.celular).replace(/\D/g, '') : '';
+    const nums = [x.carro, x.marcha ? (x.marcha === 6 ? 'Acerto fino' : x.marcha + 'ª marcha') : '', x.itens ? x.feitos + ' de ' + x.itens + ' itens' : '', x.cv ? fmtNum(num(x.cv)) + ' cv medidos' : (x.cv_fabrica ? x.cv_fabrica + ' cv de fábrica' : '')].filter(Boolean).join(' · ');
+    return `<div class="card" style="gap:8px;${x.status === 'nova' ? 'border-color:var(--acc)' : ''}">
+      ${u ? `<img src="${esc(u)}" alt="Foto enviada" style="width:100%;max-height:360px;object-fit:cover;border-radius:12px">` : '<span class="small mut">Foto indisponível</span>'}
+      <div class="row between"><b>${esc(x.projeto || 'Projeto')}</b><span class="tiny mut">${new Date(x.criado_em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} · ${x.status}</span></div>
+      <span class="small">${esc(nums)}${x.objetivo ? ' · ' + esc(goalName(x.objetivo)) : ''}</span>
+      <span class="tiny mut">${esc(x.nome || '?')}${x.cidade ? ' · ' + esc(x.cidade + '/' + (x.uf || '')) : ''}${x.instagram ? ' · <b style="color:var(--fg)">' + esc(x.instagram) + '</b>' : ''} · autorizou publicar ✓${x.slug ? ' · link público: prep-pro.app/?p=' + esc(x.slug) : ''}</span>
+      <div class="row" style="gap:8px;flex-wrap:wrap">
+        ${u ? `<a class="btn ghost sm" style="text-decoration:none" href="${esc(u)}" target="_blank" rel="noopener" download>Baixar foto</a>` : ''}
+        ${zap ? `<a class="btn ghost sm" style="text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/${zap.length <= 11 ? '55' + zap : zap}?text=${encodeURIComponent('Fala, ' + String(x.nome || '').split(' ')[0] + '! Aqui é do prep-pro.app. Recebemos a foto do ' + (x.projeto || 'seu projeto') + ', valeu demais! 🙌')}">WhatsApp</a>` : ''}
+        ${x.status !== 'postado' ? `<button class="btn sm" data-afoto="${x.id}" data-afotost="postado">Postado ✓</button>` : ''}
+        ${x.status === 'nova' ? `<button class="btn ghost sm" data-afoto="${x.id}" data-afotost="descartado">Descartar</button>` : ''}
+      </div></div>`; }).join('') || '<p class="small mut">Nenhuma foto aqui ainda.</p>'}`;
+}
+async function salvarFoto(id, status) {
+  const { error } = await sb.from('destaques').update({ status }).eq('id', id);
+  if (error) return fail(error);
+  toast(status === 'postado' ? 'Marcada como postada ✓' : 'Descartada'); await loadAdminFotos(); render();
 }
 
 // ---------------- Comunidade: projetos que os donos deixaram públicos ----------------
@@ -2445,7 +2561,7 @@ $app.addEventListener('click', async ev => {
   if (ds.capafor) { ev.stopPropagation(); return escolherCapa(ds.capafor); }
   if (ds.offers) return openOffers(ds.offers);
   if (ds.banner) return openBanner(ds.banner);
-  if (id === 'admin') return openAdmin(S.sugNovas ? 'sugestoes' : 'metricas');
+  if (id === 'admin') return openAdmin(S.sugNovas ? 'sugestoes' : S.fotoNovas ? 'fotos' : 'metricas');
   if (id === 'perfil') return openPerfil();
   if (id === 'google') return loginGoogle();
   if (ds.dyno) return openDyno(ds.dyno);
@@ -2480,6 +2596,8 @@ $app.addEventListener('click', async ev => {
   if (ds.fbtipo) { const m = document.getElementById('fbmsg'); S.fb.msg = m ? m.value : S.fb.msg; S.fb.tipo = ds.fbtipo; return render(); }
   if (ds.asugf) { S.aSugF = ds.asugf; return render(); }
   if (ds.asug) return salvarSug(+ds.asug, ds.asugst);
+  if (ds.afotof) { S.aFotoF = ds.afotof; return render(); }
+  if (ds.afoto) return salvarFoto(+ds.afoto, ds.afotost);
   if (ds.mdias) { S.mDias = +ds.mdias; S.metr = null; render(); await loadMetricas(); return render(); }
   if (ds.aver) return adminFlag(ds.aver, 'verificado');
   if (ds.ablq) return adminFlag(ds.ablq, 'bloqueado');
