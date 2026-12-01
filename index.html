@@ -102,6 +102,8 @@ input.who,input.add{height:42px;background:var(--card2)}
 .destcard .x{position:absolute;top:10px;right:10px;font-size:24px}
 .destprev{width:100%;max-height:240px;object-fit:cover;border-radius:14px;display:block}
 @media (min-width:600px){.destov{align-items:center}.destcard{border-radius:22px}}
+.ofpub{gap:10px;border-color:#5A3520;background:linear-gradient(160deg,#22160F,#16181B 60%)}
+.ofpubimg{width:84px;height:84px;object-fit:contain;background:#fff;border-radius:12px;flex:none}
 .comcard{flex-direction:row;align-items:center;gap:14px;text-align:left;width:100%;cursor:pointer;color:var(--fg);font:inherit}
 .comico{font-size:26px;width:44px;height:44px;border-radius:12px;background:#2A1A10;display:grid;place-items:center;flex:none}
 .chip.xs{min-height:34px;padding:0 11px;font-size:13px;border-width:1px}
@@ -243,7 +245,7 @@ const TIPO_COR = { peca: ['#10273A', '#8CCBF7'], mao_de_obra: ['#3A3010', '#FFD6
 const COLORS = ['#9A2A2A','#C9A227','#2D5F94','#2E8B57','#7A4FB5','#D2691E'];
 
 const S = { user: null, view: 'loading', mode: 'entrar', projects: [], cars: [], draft: null, step: 1, P: null, tab: 'marchas', gview: 'lista', phase: null, busy: false, armed: null, form: null, pick: { brand: '', q: '' }, pickOpen: false };
-const APP_VERSION = '10.8';
+const APP_VERSION = '10.9';
 const LOGO = `<span class="lgt">PREP-PRO<b>.APP</b></span><svg class="vento" viewBox="748 84 222 152" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="11" stroke-linecap="round"><path d="M760,132 H870 a22,22 0 1 0 -22,-22"/><path d="M770,168 H930 a26,26 0 1 1 -26,26"/><path d="M760,204 H850"/></g></svg>`;
 const $app = document.getElementById('app');
 // Barra fina no topo enquanto algo carrega
@@ -1450,7 +1452,7 @@ function openOfferForm(id) {
   const o = id === 'new' ? null : (S.offers || []).find(x => x.id === id);
   const links = (o ? o.product_links : []).map(l => ({ loja: l.loja, url: l.url_afiliado, preco: l.preco_ref }));
   while (links.length < 3) links.push({ loja: ['mercado_livre', 'shopee', 'aliexpress'][links.length], url: '', preco: null });
-  S.af = { id: o ? o.id : null, nome: o ? o.nome : '', item: o ? o.template_item_id || '' : '', palavras: o ? (o.palavras || []).join(', ') : '', car: o ? o.car_model_id || '' : '', img: o ? o.imagem_url || '' : '', ativo: o ? o.ativo !== false : true, links };
+  S.af = { id: o ? o.id : null, nome: o ? o.nome : '', item: o ? o.template_item_id || '' : '', palavras: o ? (o.palavras || []).join(', ') : '', car: o ? o.car_model_id || '' : '', img: o ? o.imagem_url || '' : '', ativo: o ? o.ativo !== false : true, destaque: o ? !!o.destaque : false, links };
   S.view = 'aoffer'; S.armed = null; render(); window.scrollTo(0, 0);
 }
 function viewOfferForm() {
@@ -1476,12 +1478,13 @@ function viewOfferForm() {
     <input id="afpreco${i}" value="${esc(fmtIn(l.preco))}" placeholder="Preço de referência (R$, opcional)" inputmode="decimal">
   </div>`).join('')}
   <label class="row" style="gap:10px"><input id="afativo" type="checkbox" ${f.ativo ? 'checked' : ''} style="width:22px;height:22px;accent-color:var(--acc)"> Oferta ativa</label>
+  <label class="row" style="gap:10px;align-items:flex-start"><input id="afdest" type="checkbox" ${f.destaque ? 'checked' : ''} style="width:22px;height:22px;accent-color:var(--acc);flex:none"> <span>Destaque 🔥<br><span class="tiny mut">Ganha prioridade no banner das páginas públicas dos projetos.</span></span></label>
   <button class="btn" id="afsave">SALVAR OFERTA</button>
   ${f.id ? `<button class="btn danger ${armed('afdel') ? 'armed' : ''}" id="afdel">${armed('afdel') ? 'Toque de novo para excluir' : 'Excluir oferta'}</button>` : ''}`;
 }
 function keepAf() {
   const g = id => document.getElementById(id), f = S.af; if (!f || !g('afnome')) return;
-  f.link = g('aflink').value.trim(); f.nome = g('afnome').value; f.item = g('afitem').value; f.palavras = g('afpal').value; f.car = g('afcar').value; f.img = g('afimg').value.trim(); f.ativo = g('afativo').checked;
+  f.link = g('aflink').value.trim(); f.nome = g('afnome').value; f.item = g('afitem').value; f.palavras = g('afpal').value; f.car = g('afcar').value; f.img = g('afimg').value.trim(); f.ativo = g('afativo').checked; f.destaque = !!(g('afdest') && g('afdest').checked);
   f.links = [0, 1, 2].map(i => ({ loja: g('afloja' + i).value, url: g('afurl' + i).value.trim(), preco: parseMoney(g('afpreco' + i).value) }));
 }
 function sugerirItem(nome) {
@@ -1514,7 +1517,7 @@ async function buscarLink() {
 async function saveOffer() {
   const g = id => document.getElementById(id), f = S.af;
   const nome = g('afnome').value.trim(); if (!nome) return toast('Dê um nome ao produto.');
-  const row = { nome, template_item_id: g('afitem').value || null, palavras: g('afpal').value.split(',').map(s => s.trim().toLowerCase()).filter(Boolean), car_model_id: g('afcar').value || null, imagem_url: g('afimg').value.trim() || null, ativo: g('afativo').checked };
+  const row = { nome, template_item_id: g('afitem').value || null, palavras: g('afpal').value.split(',').map(s => s.trim().toLowerCase()).filter(Boolean), car_model_id: g('afcar').value || null, imagem_url: g('afimg').value.trim() || null, ativo: g('afativo').checked, destaque: !!(g('afdest') && g('afdest').checked) };
   if (!row.template_item_id && !row.palavras.length) return toast('Escolha um item do plano ou digite palavras-chave.');
   const links = [0, 1, 2].map(i => ({ loja: g('afloja' + i).value, url_afiliado: g('afurl' + i).value.trim(), preco_ref: parseMoney(g('afpreco' + i).value) })).filter(l => l.url_afiliado);
   if (!links.length) return toast('Cole pelo menos um link de afiliado.');
@@ -1841,6 +1844,22 @@ async function openPublico(slug) {
   if (!u) { const r = await sb.storage.from('diario').createSignedUrl(capa, 3600).catch(() => null); u = r && r.data && r.data.signedUrl; }
   if (u && S.pub && S.pub.capa === capa) { S.pub.capaUrl = u; if (S.view === 'publico') render(); }
 }
+function bannerOfertaPublica(o) {
+  if (!o || !o.url) return '';
+  return `<div class="card ofpub">
+    <div class="row between"><span class="tiny" style="letter-spacing:1.5px;font-weight:700;color:var(--acc2)">🔥 OFERTA PRA ACELERAR</span><span class="tiny mut">${esc(LOJAS[o.loja] || 'Mercado Livre')}</span></div>
+    <div class="row" style="gap:14px;align-items:center">
+      ${o.imagem ? `<img src="${esc(o.imagem)}" alt="" loading="lazy" class="ofpubimg">` : ''}
+      <div class="col" style="gap:4px;flex:1;min-width:0">
+        <b style="line-height:1.25">${esc(o.nome)}</b>
+        ${o.item ? `<span class="tiny mut">Para: ${esc(o.item)}</span>` : ''}
+        ${num(o.preco) ? `<span style="font-size:20px;font-weight:800;color:var(--fg)">${brl(num(o.preco))}</span>` : ''}
+      </div>
+    </div>
+    <a class="btn" style="text-decoration:none;display:flex;align-items:center;justify-content:center" href="${esc(o.url)}" target="_blank" rel="noopener sponsored" data-pubof="${esc('Banner · ' + String(o.nome || '').slice(0, 140))}">VER OFERTA NO ${esc(String(LOJAS[o.loja] || 'Mercado Livre').toUpperCase())}</a>
+    <span class="tiny mut">Link de parceiro: o prep-pro.app pode receber comissão, sem custo a mais para você. Preço pode mudar na loja.</span>
+  </div>`;
+}
 function viewPublico() {
   const d = S.pub;
   if (!d) return '<div class="center mut">Carregando…</div>';
@@ -1870,7 +1889,7 @@ function viewPublico() {
         ${x.produto && x.produto.url ? `<a class="btn sm" style="margin-top:6px;align-self:flex-start;text-decoration:none" href="${esc(x.produto.url)}" target="_blank" rel="noopener sponsored" data-pubof="${esc((x.nome || '').slice(0, 150))}">Ver no ${esc(LOJAS[x.produto.loja] || 'site da loja')}</a>` : ''}
       </div></div>`).join('')}
     <span class="tiny mut">Links de parceiros: o prep-pro.app pode receber comissão, sem custo a mais para você.</span></div>` : ''}
-  ${d.stages.map(s => `<div class="card" style="gap:4px"><b>${esc(s.nome)}</b>${s.itens.map(i => `<div class="row" style="gap:10px;padding:4px 0"><span style="width:18px;text-align:center">${ST_ICO[i.status] || ST_ICO.lista}</span><span class="small">${esc(i.nome)}</span></div>`).join('')}</div>`).join('')}
+  ${d.stages.map((s, k) => `<div class="card" style="gap:4px"><b>${esc(s.nome)}</b>${s.itens.map(i => `<div class="row" style="gap:10px;padding:4px 0"><span style="width:18px;text-align:center">${ST_ICO[i.status] || ST_ICO.lista}</span><span class="small">${esc(i.nome)}</span></div>`).join('')}</div>` + (k === Math.min(1, d.stages.length - 1) ? bannerOfertaPublica(d.oferta) : '')).join('')}
   <div class="card" style="gap:6px;text-align:center"><b>Todo carro preparado começou como um sonho.</b><span class="small mut">Planeje o seu com As 5 Marchas: orçamento, gastos, preparadores e dinamômetro num só lugar.</span></div>
   ${cta}${maisCom}`;
 }
