@@ -105,6 +105,13 @@ input.who,input.add{height:42px;background:var(--card2)}
 .ofpub{gap:10px;border-color:#5A3520;background:linear-gradient(160deg,#22160F,#16181B 60%)}
 .ofpubimg{width:84px;height:84px;object-fit:contain;background:#fff;border-radius:12px;flex:none}
 a.btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+.heart{display:inline-flex;align-items:center;justify-content:center;width:48px;height:48px;margin:-6px -4px -6px -8px;border-radius:50%;background:none;border:0;color:var(--fg);cursor:pointer;position:relative;-webkit-tap-highlight-color:transparent}
+.heart svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:2;transition:transform .15s}
+.heart.on{color:#FF3B5C}.heart.on svg{fill:#FF3B5C;stroke:#FF3B5C}
+.heart.pop svg{animation:hpop .45s cubic-bezier(.2,1.6,.4,1)}
+.heart.pop::after{content:"";position:absolute;inset:6px;border-radius:50%;border:3px solid #FF3B5C;animation:hring .5s ease-out forwards}
+@keyframes hpop{0%{transform:scale(.6)}50%{transform:scale(1.35)}100%{transform:scale(1)}}
+@keyframes hring{0%{transform:scale(.5);opacity:1}100%{transform:scale(1.7);opacity:0}}
 .vrow{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
 .vst{font-size:11px;font-weight:700;border-radius:8px;padding:2px 8px;white-space:nowrap}
 .vst.ok{background:#12301F;color:var(--ok2)}.vst.pend{background:#2A1A10;color:var(--acc2)}.vst.no{background:#2A1517;color:#FF8A8D}
@@ -249,7 +256,7 @@ const TIPO_COR = { peca: ['#10273A', '#8CCBF7'], mao_de_obra: ['#3A3010', '#FFD6
 const COLORS = ['#9A2A2A','#C9A227','#2D5F94','#2E8B57','#7A4FB5','#D2691E'];
 
 const S = { user: null, view: 'loading', mode: 'entrar', projects: [], cars: [], draft: null, step: 1, P: null, tab: 'marchas', gview: 'lista', phase: null, busy: false, armed: null, form: null, pick: { brand: '', q: '' }, pickOpen: false };
-const APP_VERSION = '11.0';
+const APP_VERSION = '11.1';
 const LOGO = `<span class="lgt">PREP-PRO<b>.APP</b></span><svg class="vento" viewBox="748 84 222 152" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="11" stroke-linecap="round"><path d="M760,132 H870 a22,22 0 1 0 -22,-22"/><path d="M770,168 H930 a26,26 0 1 1 -26,26"/><path d="M760,204 H850"/></g></svg>`;
 const $app = document.getElementById('app');
 // Barra fina no topo enquanto algo carrega
@@ -1889,6 +1896,7 @@ function viewPublico() {
     <span class="small mut">${esc([d.carro || 'Carro do sonho', d.ano].filter(Boolean).join(' · '))} · ${esc(goalName(d.objetivo))}</span>
     ${(d.preparadores || []).length ? `<div class="chips" style="margin-top:2px">${d.preparadores.map(x => `<button class="chip xs" data-oficina="${esc(x.id)}" style="border-color:#5A3520">🔧 Preparado por <b style="margin-left:4px">${esc(x.nome)}</b>${x.verificado ? ' <span style="color:var(--ok2);margin-left:4px">✓</span>' : ''}</button>`).join('')}</div>` : ''}
     ${d.capaUrl ? `<div class="hero foto" style="background-image:url('${esc(d.capaUrl)}');height:210px;margin:6px 0"></div>` : `<div class="row" style="justify-content:center;margin:8px 0">${silhueta(d.tipo || 'outro')}</div>`}
+    ${d.curtidas !== undefined ? linhaCurtir(S.pubSlug, d.curti, d.curtidas) : ''}
     <div class="row between"><b>${feitos} de ${itens.length} itens instalados</b><span class="small" style="color:var(--acc2)">${pct}%</span></div>
     <div style="height:10px;background:var(--card2);border-radius:6px;overflow:hidden"><i style="display:block;height:100%;width:${pct}%;background:var(--acc)"></i></div>
   </div>
@@ -2248,6 +2256,24 @@ async function publicarNaComunidade(pid) {
   p.publico = true; track('compartilhar', { detalhe: 'publicou na comunidade' });
   toast('Seu projeto está na Comunidade ✓'); S.com = null; render(); await carregarComunidade(true);
 }
+const HEART_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.6-9.2C.9 7.9 3 4.5 6.4 4.5c2.1 0 3.6 1.2 4.6 2.7 1-1.5 2.5-2.7 4.6-2.7 3.4 0 5.5 3.4 4 6.8-2.1 4.6-9.6 9.2-9.6 9.2z"/></svg>';
+function linhaCurtir(slug, curti, n) {
+  if (!slug) return '';
+  n = +n || 0;
+  return `<div class="row" style="gap:8px;align-items:center"><button class="heart ${curti ? 'on' : ''}" data-curtir="${esc(slug)}" aria-pressed="${curti ? 'true' : 'false'}" aria-label="${curti ? 'Descurtir' : 'Curtir'} o projeto">${HEART_SVG}</button><span class="small">${n ? `<b>${n}</b> ${n === 1 ? 'curtida' : 'curtidas'}` : '<span class="mut">Seja o primeiro a curtir</span>'}</span></div>`;
+}
+async function curtirProjeto(slug) {
+  if (!S.user) { toast('Crie sua conta grátis para curtir projetos ❤️'); return; }
+  const alvos = [...(S.com || []).filter(x => x.slug === slug), ...(S.pub && S.pubSlug === slug ? [S.pub] : [])];
+  const on = !(alvos[0] && alvos[0].curti);
+  alvos.forEach(x => { x.curti = on; x.curtidas = Math.max(0, (+x.curtidas || 0) + (on ? 1 : -1)); });
+  render();
+  if (on) document.querySelectorAll(`[data-curtir="${CSS.escape(slug)}"]`).forEach(el => { el.classList.add('pop'); setTimeout(() => el.classList.remove('pop'), 520); });
+  const { data, error } = await sb.rpc('curtir', { p_slug: slug, p_on: on });
+  if (error) { alvos.forEach(x => { x.curti = !on; x.curtidas = Math.max(0, (+x.curtidas || 0) + (on ? -1 : 1)); }); render(); return fail(error); }
+  alvos.forEach(x => { x.curtidas = +data || 0; });
+  if (S.view === 'comunidade' || S.view === 'publico') { const keep = window.scrollY; render(); window.scrollTo(0, keep); }
+}
 function cardComunidade(x) {
   const foto = x.capa && S.comCapas && S.comCapas[x.capa], pct = x.itens ? Math.round(x.feitos / x.itens * 100) : 0;
   const dy = x.dyno && x.dyno.n ? x.dyno : null, subiu = dy && dy.n > 1 && num(dy.ultimo) !== num(dy.primeiro);
@@ -2257,6 +2283,7 @@ function cardComunidade(x) {
       <span class="hero-marcha">${x.marcha === 6 ? 'Acerto fino' : x.marcha + 'ª marcha'}</span>
       <div class="hero-txt"><h2>${esc(x.nome)}</h2><span>${esc(x.carro || 'Carro do sonho')} · ${esc(goalName(x.objetivo))}</span></div>
     </div>
+    ${x.curtidas !== undefined ? linhaCurtir(x.slug, x.curti, x.curtidas) : ''}
     ${x.preparador ? `<span class="small" style="color:var(--acc2)">🔧 Preparado por ${esc(x.preparador)}</span>` : ''}
     <div class="row between small"><span class="mut">por <b style="color:var(--fg)">${esc(x.dono)}</b>${x.uf ? ' · ' + esc(x.uf) : ''}</span><span class="tiny mut">${esc(haQuanto(x.ativo_em))}</span></div>
     <div class="row between small"><span class="mut">${x.feitos} de ${x.itens} itens instalados</span>${dy ? `<span>${subiu ? `${fmtNum(num(dy.primeiro))} → <b style="color:var(--acc2)">${fmtNum(num(dy.ultimo))} cv</b>` : `<b>${fmtNum(num(dy.ultimo))} cv</b> <span class="mut">medidos</span>`}</span>` : ''}</div>
@@ -2915,6 +2942,7 @@ $app.addEventListener('click', async ev => {
   if (id === 'comcriar') { history.replaceState(null, '', '/'); S.view = 'login'; S.mode = 'criar'; return render(); }
   if (ds.cfilt !== undefined) return openComunidade(ds.cfilt || null);
   if (ds.compub) return publicarNaComunidade(ds.compub);
+  if (ds.curtir) return curtirProjeto(ds.curtir);
   if (ds.pubslug) { S.pubFrom = 'comunidade'; S.comScroll = window.scrollY; history.replaceState(null, '', '/?p=' + encodeURIComponent(ds.pubslug)); window.scrollTo(0, 0); return openPublico(ds.pubslug); }
   if (id === 'pubback') { S.pub = null; const y = S.comScroll || 0; await openComunidade(); window.scrollTo(0, y); return; }
   if (id === 'pubgo') { history.replaceState(null, '', '/'); S.pub = null; if (S.user) return loadGarage(); S.view = 'login'; S.mode = 'criar'; return render(); }
