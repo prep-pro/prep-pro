@@ -256,7 +256,7 @@ const TIPO_COR = { peca: ['#10273A', '#8CCBF7'], mao_de_obra: ['#3A3010', '#FFD6
 const COLORS = ['#9A2A2A','#C9A227','#2D5F94','#2E8B57','#7A4FB5','#D2691E'];
 
 const S = { user: null, view: 'loading', mode: 'entrar', projects: [], cars: [], draft: null, step: 1, P: null, tab: 'marchas', gview: 'lista', phase: null, busy: false, armed: null, form: null, pick: { brand: '', q: '' }, pickOpen: false };
-const APP_VERSION = '11.1';
+const APP_VERSION = '11.2';
 const LOGO = `<span class="lgt">PREP-PRO<b>.APP</b></span><svg class="vento" viewBox="748 84 222 152" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="11" stroke-linecap="round"><path d="M760,132 H870 a22,22 0 1 0 -22,-22"/><path d="M770,168 H930 a26,26 0 1 1 -26,26"/><path d="M760,204 H850"/></g></svg>`;
 const $app = document.getElementById('app');
 // Barra fina no topo enquanto algo carrega
@@ -281,7 +281,15 @@ function parseMoney(s) {
 }
 let toastT;
 function toast(m) { const t = document.getElementById('toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => t.style.display = 'none', 3200); }
-function fail(e) { console.error(e); toast('Erro: ' + (e?.message || e)); }
+function fail(e) {
+  console.error(e); const m = String(e?.message || e || '');
+  if (/numeric field overflow|out of range/i.test(m)) return toast('Esse valor está alto demais. Confira se não sobrou algum zero 🙂');
+  if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return toast('Sem conexão agora. Confira a internet e tente de novo.');
+  toast('Erro: ' + m);
+}
+// teto dos campos de dinheiro: R$ 99 milhões (evita erro do banco e pega zero a mais)
+const VALOR_MAX = 99999999;
+function valorAlto(...vs) { if (vs.some(v => v !== null && v !== undefined && Number(v) > VALOR_MAX)) { toast('Esse valor está alto demais. Confira se não sobrou algum zero 🙂'); return true; } return false; }
 function goalName(id) { const g = GOALS.find(g => g[0] === id); return g ? g[1] : id; }
 function segs(m) { let h = ''; for (let n = 1; n <= 6; n++) h += `<i class="${n < m ? 'd' : n === m ? 'c' : ''}"></i>`; return `<div class="segs">${h}</div>`; }
 const carName = c => [c.marca, c.modelo, c.versao, c.motor].filter(Boolean).join(' ');
@@ -614,6 +622,7 @@ function viewWizard() {
 }
 async function createProject() {
   const d = S.draft;
+  if (valorAlto(d.orc)) return;
   S.busy = true; render();
   try {
     const { data: tpls, error: e1 } = await sb.from('templates').select('id,objetivos');
@@ -956,6 +965,7 @@ async function saveExpense() {
   if (!f.fornecedor.trim() && of) f.fornecedor = LOJAS[of.l.loja] || '';
   if (!f.descricao.trim()) return toast('Escreva a descrição do gasto ou escolha a oferta usada.');
   if (f.prev === null && f.real === null) return toast('Preencha o valor previsto, o realizado ou os dois.');
+  if (valorAlto(f.prev, f.real)) return;
   const row = { project_id: P.p.id, stage_id: f.stage_id || null, project_item_id: f.project_item_id || null, product_link_id: f.product_link_id || null, tipo: f.tipo, descricao: f.descricao.trim(), fornecedor: f.fornecedor.trim() || null, valor_previsto: f.prev, valor_realizado: f.real, data: f.data || today() };
   S.busy = true; render();
   try {
@@ -1032,6 +1042,7 @@ function deleteProject() {
 }
 // Atualiza um projeto pelo id que veio do próprio campo (evita gravar no projeto errado)
 async function saveProjById(pid, patch) {
+  if (valorAlto(patch.orcamento_total, patch.caixa_inicial, patch.aporte_mensal)) return false;
   if (S.P && S.P.p.id === pid) Object.assign(S.P.p, patch);
   const { error } = await sb.from('projects').update(patch).eq('id', pid);
   if (error) { fail(error); return false; }
@@ -1124,6 +1135,7 @@ function viewCaixa() {
 async function moveCaixa(dir) {
   const v = parseMoney(document.getElementById('cxval')?.value), desc = (document.getElementById('cxdesc')?.value || '').trim();
   if (!v || v <= 0) return toast('Digite o valor.');
+  if (valorAlto(v)) return;
   const P = S.P, row = { project_id: P.p.id, valor: dir === 'out' ? -v : v, descricao: desc || null, data: today() };
   const { data, error } = await sb.from('project_caixa').insert(row).select().single();
   if (error) return fail(error);
