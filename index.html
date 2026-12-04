@@ -256,7 +256,7 @@ const TIPO_COR = { peca: ['#10273A', '#8CCBF7'], mao_de_obra: ['#3A3010', '#FFD6
 const COLORS = ['#9A2A2A','#C9A227','#2D5F94','#2E8B57','#7A4FB5','#D2691E'];
 
 const S = { user: null, view: 'loading', mode: 'entrar', projects: [], cars: [], draft: null, step: 1, P: null, tab: 'marchas', gview: 'lista', phase: null, busy: false, armed: null, form: null, pick: { brand: '', q: '' }, pickOpen: false };
-const APP_VERSION = '11.3.1';
+const APP_VERSION = '11.4';
 const LOGO = `<span class="lgt">PREP-PRO<b>.APP</b></span><svg class="vento" viewBox="748 84 222 152" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="11" stroke-linecap="round"><path d="M760,132 H870 a22,22 0 1 0 -22,-22"/><path d="M770,168 H930 a26,26 0 1 1 -26,26"/><path d="M760,204 H850"/></g></svg>`;
 const $app = document.getElementById('app');
 // Barra fina no topo enquanto algo carrega
@@ -513,6 +513,7 @@ async function loadGarage() {
   } catch (e) {}
   if (lsGet('pp_vinculo')) return openConvite(lsGet('pp_vinculo'));
   carregarPainelPrep();
+  if (talvezConvidarComunidade()) return;
   talvezPedirFoto();
 }
 function viewGarage() {
@@ -561,8 +562,8 @@ async function startWizard(preset) {
   await loadCars();
   const s10 = S.cars.find(c => c.modelo === 'S10' && c.motor === '4.3 V6');
   S.draft = preset
-    ? { nome: 'Caminhãozinho', objetivo: 'rua', orc: null, prazo: 1, tem_carro: true, car_model_id: s10?.id || null, ano: '1998', detalhe: 'Cabine simples · prata', checks: {} }
-    : { nome: '', objetivo: null, orc: null, prazo: 1, tem_carro: null, car_model_id: null, ano: '', detalhe: '', checks: {} };
+    ? { nome: 'Caminhãozinho', objetivo: 'rua', orc: null, prazo: 1, tem_carro: true, car_model_id: s10?.id || null, ano: '1998', detalhe: 'Cabine simples · prata', checks: {}, publico: null }
+    : { nome: '', objetivo: null, orc: null, prazo: 1, tem_carro: null, car_model_id: null, ano: '', detalhe: '', checks: {}, publico: null };
   S.pick = { brand: '', q: '' };
   S.step = 1; S.view = 'wizard'; render();
 }
@@ -618,6 +619,12 @@ function viewWizard() {
     ${d.tem_carro ? `<div class="col"><div class="row between"><b>A base aguenta o sonho?</b><span class="tiny mut">opcional agora</span></div>
       <div class="card" style="gap:0;padding:4px 14px">${checksFor(d.objetivo).map((h, i) => `<div class="item"><span class="nm">${h}</span><div class="has">${CHECK_OPTS.map(o => `<button class="${d.checks[h] === o[0] ? 'on' : ''}" data-wcheck="${i}|${o[0]}">${o[1]}</button>`).join('')}</div></div>`).join('')}</div>
       <span class="tiny mut">"Revisar" e "Não sei" viram itens no Stage 0 do plano.</span></div>` : ''}
+    <div class="col"><b>Quer mostrar seu projeto na Comunidade?</b>
+      <div class="grid2">
+        <button class="opt ${d.publico === true ? 'on' : ''}" data-wpub="1"><b>Sim, mostrar</b><span>A galera acompanha e curte a evolução</span></button>
+        <button class="opt ${d.publico === false ? 'on' : ''}" data-wpub="0"><b>Agora não</b><span>Fica só para você. Dá para mudar depois</span></button>
+      </div>
+      <span class="tiny mut">Aparecem o nome do projeto, o carro e o plano. Seus contatos e valores ficam escondidos.</span></div>
     <button class="btn" id="w2" ${S.busy ? 'disabled' : ''}>GERAR MEU PLANO</button>`}`;
 }
 async function createProject() {
@@ -631,7 +638,7 @@ async function createProject() {
     const tpl = tpls.find(t => (t.objetivos || []).includes(d.objetivo)) || tpls[0];
     const { data: p, error: e2 } = await sb.from('projects').insert({
       user_id: S.user.id, nome: d.nome || 'Meu projeto', objetivo: d.objetivo, orcamento_total: d.orc, orcamento: d.orc ? brl(d.orc) : null, prazo: PRAZOS[d.prazo],
-      tem_carro: !!d.tem_carro, car_model_id: d.car_model_id, template_id: tpl.id, marcha: 3, cor: COLORS[S.projects.length % COLORS.length],
+      tem_carro: !!d.tem_carro, car_model_id: d.car_model_id, template_id: tpl.id, publico: d.publico === true, marcha: 3, cor: COLORS[S.projects.length % COLORS.length],
       ficha: { ano: d.ano ? +d.ano || d.ano : null, obs: d.detalhe || null }
     }).select().single();
     if (e2) throw e2;
@@ -650,6 +657,8 @@ async function createProject() {
     const s0 = st.find(s => s.ordem === 0) || st[0];
     answered.filter(([, s]) => s !== 'ok').forEach(([item, s]) => rows.push({ project_id: p.id, template_item_id: null, stage_id: s0.id, nome: (s === 'verificar' ? 'Revisar: ' : 'Verificar: ') + item, origem: 'diag:' + item, status: 'lista' }));
     if (rows.length) { const { error } = await sb.from('project_items').insert(rows); if (error) throw error; }
+    if (d.publico === true) { track('compartilhar', { detalhe: 'publicou ao criar' }); S.com = null; }
+    if (d.publico === false && S.user) lsSet(comKey(), String(Date.now()));
     S.busy = false; toast('Plano gerado! Toque em qualquer marcha para avançar.');
     S.phase = null; S.tab = 'marchas';
     await openProject(p.id);
@@ -2152,6 +2161,48 @@ function viewOficina() {
   ${sou ? '<button class="btn ghost" id="oficinapainel">Gerenciar minha oficina</button>' : S.user ? '' : '<div class="card" style="gap:8px;text-align:center"><b>Monte o projeto do seu carro</b><span class="small mut">Planeje com As 5 Marchas e marque quem preparou. Grátis.</span><button class="btn" id="comcriar">MONTAR O MEU PROJETO GRÁTIS</button></div>'}`;
 }
 
+// ---------------- Convite para mostrar o projeto na Comunidade ----------------
+const comKey = () => 'pp_comconv_' + (S.user ? S.user.id : '');
+function talvezConvidarComunidade() {
+  try {
+    if (!S.user || S.isAdmin || document.getElementById('destov') || S.view !== 'garage') return false;
+    const ps = S.projects || [];
+    if (!ps.length || ps.some(x => x.publico)) return false;
+    const p = ps.find(x => Date.now() - new Date(x.criado_em) > 10 * 60e3); if (!p) return false;
+    const v = lsGet(comKey());
+    if (v === 'nunca' || (v && Date.now() - Number(v) < 4 * 864e5)) return false;
+    abrirConviteComunidade(p); return true;
+  } catch (e) { return false; }
+}
+function fecharConviteComunidade(marca) {
+  if (marca) lsSet(comKey(), marca);
+  const ov = document.getElementById('destov'); if (ov) ov.remove();
+}
+function abrirConviteComunidade(p) {
+  if (document.getElementById('destov')) return;
+  const nome = esc(p.nome || 'seu projeto'), carro = p.car_models ? esc(carLine(p)) : '';
+  document.body.insertAdjacentHTML('beforeend', `<div id="destov" class="destov" role="dialog" aria-modal="true" aria-labelledby="comtit">
+  <div class="card destcard">
+    <button class="x" id="comx" aria-label="Fechar">×</button>
+    <span class="tiny" style="color:var(--acc2);font-weight:700;letter-spacing:2px">🏁 COMUNIDADE</span>
+    <h2 id="comtit" style="margin:0">Seu ${nome} pode inspirar a galera</h2>
+    ${carro ? `<span class="small" style="font-weight:700">${carro}</span>` : ''}
+    <span class="small mut" style="line-height:1.45">Mostre o projeto na Comunidade do prep-pro.app: quem curte carro acompanha a evolução, curte e vê as peças que você usou. Seus contatos e os valores gastos ficam escondidos.</span>
+    <button class="btn" id="comsim">SIM, MOSTRAR NA COMUNIDADE</button>
+    <div class="row between"><button class="link" id="comdepois" style="color:var(--mut);padding:6px 0">Agora não</button><button class="link" id="comnunca" style="color:var(--mut);padding:6px 0">Prefiro deixar privado</button></div>
+  </div></div>`);
+  const ov = document.getElementById('destov');
+  ov.addEventListener('click', ev => { if (ev.target === ov) fecharConviteComunidade(String(Date.now())); });
+  document.getElementById('comx').onclick = () => fecharConviteComunidade(String(Date.now()));
+  document.getElementById('comdepois').onclick = () => fecharConviteComunidade(String(Date.now()));
+  document.getElementById('comnunca').onclick = () => { fecharConviteComunidade('nunca'); toast('Tudo bem. Se mudar de ideia, é só tocar em Compartilhar no projeto.'); };
+  document.getElementById('comsim').onclick = async () => {
+    const b = document.getElementById('comsim'); b.disabled = true; b.textContent = 'PUBLICANDO…';
+    fecharConviteComunidade('feito');
+    await publicarNaComunidade(p.id);
+  };
+}
+
 // ---------------- Foto para destaque no Instagram ----------------
 const destKey = () => 'pp_destaque_' + (S.user ? S.user.id : '');
 async function talvezPedirFoto() {
@@ -2925,6 +2976,7 @@ $app.addEventListener('click', async ev => {
   if (ds.goal) { keepWiz(); S.draft.objetivo = ds.goal; return render(); }
   if (ds.praz) { keepWiz(); S.draft.prazo = +ds.praz; return render(); }
   if (id === 'w1') { keepWiz(); S.step = 2; return render(); }
+  if (ds.wpub !== undefined) { keepWiz(); S.draft.publico = ds.wpub === '1'; return render(); }
   if (ds.have !== undefined) { keepWiz(); S.draft.tem_carro = ds.have === '1'; return render(); }
   if (ds.pickbrand !== undefined) { keepWiz(); S.pick.brand = ds.pickbrand; return render(); }
   if (ds.pickfree) {
