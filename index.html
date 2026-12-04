@@ -256,7 +256,7 @@ const TIPO_COR = { peca: ['#10273A', '#8CCBF7'], mao_de_obra: ['#3A3010', '#FFD6
 const COLORS = ['#9A2A2A','#C9A227','#2D5F94','#2E8B57','#7A4FB5','#D2691E'];
 
 const S = { user: null, view: 'loading', mode: 'entrar', projects: [], cars: [], draft: null, step: 1, P: null, tab: 'marchas', gview: 'lista', phase: null, busy: false, armed: null, form: null, pick: { brand: '', q: '' }, pickOpen: false };
-const APP_VERSION = '11.4';
+const APP_VERSION = '11.5';
 const LOGO = `<span class="lgt">PREP-PRO<b>.APP</b></span><svg class="vento" viewBox="748 84 222 152" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="11" stroke-linecap="round"><path d="M760,132 H870 a22,22 0 1 0 -22,-22"/><path d="M770,168 H930 a26,26 0 1 1 -26,26"/><path d="M760,204 H850"/></g></svg>`;
 const $app = document.getElementById('app');
 // Barra fina no topo enquanto algo carrega
@@ -1432,13 +1432,16 @@ async function openAdmin(tab) {
   if (S.atab === 'metricas') await loadMetricas();
   if (S.atab === 'sugestoes') await loadAdminSug();
   if (S.atab === 'fotos') await loadAdminFotos();
+  if (S.atab === 'copa') await loadCopa();
   render();
 }
 function tplItemName(id) { for (const s of S.adminTpl || []) { const t = (s.template_items || []).find(t => t.id === id); if (t) return t.nome; } return ''; }
 function viewAdmin() {
   const t = S.atab;
   let body = '';
-  if (t === 'ofertas') {
+  if (t === 'copa') {
+    body = viewCopaPrevia();
+  } else if (t === 'ofertas') {
     body = `<button class="btn" data-aoffer="new">+ NOVA OFERTA</button>
       ${(S.offers || []).map(o => `<button class="card pcard" data-aoffer="${o.id}" style="opacity:${o.ativo === false ? .5 : 1}">
         <div class="row between"><b>${esc(o.nome)}</b><span class="tiny mut">${o.ativo === false ? 'pausada' : 'ativa'}</span></div>
@@ -1473,7 +1476,7 @@ function viewAdmin() {
       <div class="card" style="gap:0;padding:4px 14px"><b style="padding:10px 0">Banners</b>${bn.map(x => `<div class="item"><span class="nm">${esc(x.nome)}</span><b>${x.n}</b></div>`).join('') || '<p class="small mut">Sem banners.</p>'}</div>`;
   }
   return `<div class="row"><button class="icon-btn" id="adback" aria-label="Voltar">${back}</button><h1 style="font-size:30px">Admin</h1></div>
-    <div class="tabs">${[['metricas', 'Métricas'], ['sugestoes', 'Sugestões' + (S.sugNovas ? ' (' + S.sugNovas + ')' : '')], ['fotos', 'Fotos' + (S.fotoNovas ? ' (' + S.fotoNovas + ')' : '')], ['ofertas', 'Ofertas'], ['cupons', 'Cupons'], ['parceiros', 'Banners'], ['preparadores', 'Preparad.'], ['usuarios', 'Usuários'], ['cliques', 'Cliques']].map(x => `<button class="${t === x[0] ? 'on' : ''}" data-atab="${x[0]}">${x[1]}</button>`).join('')}</div>
+    <div class="tabs">${[['metricas', 'Métricas'], ['sugestoes', 'Sugestões' + (S.sugNovas ? ' (' + S.sugNovas + ')' : '')], ['fotos', 'Fotos' + (S.fotoNovas ? ' (' + S.fotoNovas + ')' : '')], ['ofertas', 'Ofertas'], ['cupons', 'Cupons'], ['parceiros', 'Banners'], ['preparadores', 'Preparad.'], ['usuarios', 'Usuários'], ['cliques', 'Cliques'], ['copa', 'Copa 🔒']].map(x => `<button class="${t === x[0] ? 'on' : ''}" data-atab="${x[0]}">${x[1]}</button>`).join('')}</div>
     ${body}`;
 }
 async function loadMetricas() {
@@ -2159,6 +2162,55 @@ function viewOficina() {
     : `<div class="card"><span class="small mut" style="line-height:1.4">${o.privados ? 'Os clientes confirmaram ' + o.privados + ' projeto' + (o.privados > 1 ? 's' : '') + ', mas preferiram deixar privado.' : 'Ainda não há projetos confirmados aqui.'}</span></div>`}
   ${P.length && o.privados ? `<span class="small mut">+ ${o.privados} projeto${o.privados > 1 ? 's' : ''} de clientes que preferem não mostrar.</span>` : ''}
   ${sou ? '<button class="btn ghost" id="oficinapainel">Gerenciar minha oficina</button>' : S.user ? '' : '<div class="card" style="gap:8px;text-align:center"><b>Monte o projeto do seu carro</b><span class="small mut">Planeje com As 5 Marchas e marque quem preparou. Grátis.</span><button class="btn" id="comcriar">MONTAR O MEU PROJETO GRÁTIS</button></div>'}`;
+}
+
+// ---------------- Copa prep-pro (PRÉVIA: só o admin vê, nada é público) ----------------
+const COPA = {
+  nome: 'Copa prep-pro #1', inicio: '2026-12-15', fim: '2027-01-31',
+  premios: [
+    { pos: '1º lugar', busca: 'Manômetro de turbo Cronomac', nome: 'Manômetro de turbo Cronomac Street 2 kg 52 mm' },
+    { pos: '2º lugar', busca: 'Medidor de compressão', nome: 'Medidor de compressão do motor Femax' }
+  ]
+};
+const dataBR = d => { const [a, m, dd] = d.split('-'); return dd + '/' + m + '/' + a; };
+async function loadCopa() {
+  if (!S.copaPremios) {
+    const r = await Promise.all(COPA.premios.map(p => sb.from('products').select('nome,imagem_url,product_links(preco_ref,url_afiliado)').ilike('nome', '%' + p.busca + '%').limit(1)));
+    S.copaPremios = r.map(x => (x.data && x.data[0]) || null);
+  }
+  const { data } = await sb.rpc('comunidade', { p_limite: 60, p_offset: 0, p_objetivo: null });
+  S.copaRank = (Array.isArray(data) ? data : []).slice().sort((a, b) => (+b.curtidas || 0) - (+a.curtidas || 0) || (b.feitos - a.feitos));
+}
+function viewCopaPrevia() {
+  const pr = S.copaPremios || [], R = S.copaRank || [];
+  const premio = (p, i) => { const x = pr[i], l = x && (x.product_links || [])[0];
+    return `<div class="card" style="flex-direction:row;gap:12px;align-items:center">
+      ${x && x.imagem_url ? `<img src="${esc(x.imagem_url)}" alt="" style="width:64px;height:64px;object-fit:contain;border-radius:10px;background:#fff;flex:none">` : '<span style="font-size:36px">🏆</span>'}
+      <div class="col" style="gap:2px;min-width:0"><span class="tiny" style="color:var(--acc2);font-weight:700;letter-spacing:1px">${esc(p.pos.toUpperCase())}</span><b style="line-height:1.25">${esc(p.nome)}</b>${l && l.preco_ref ? `<span class="tiny mut">Valor de referência ${brl(+l.preco_ref)}</span>` : ''}</div></div>`; };
+  return `<div class="card hot" style="gap:4px"><b>🔒 Prévia. Ninguém além de você vê esta página.</b><span class="small mut" style="line-height:1.4">Nada da Copa aparece no app, na Comunidade ou nos e-mails até você mandar liberar. Datas e prêmios são sugestão.</span></div>
+  <div class="col" style="gap:6px;text-align:center;padding:10px 0">
+    <span class="tiny" style="color:var(--acc2);font-weight:700;letter-spacing:3px">🏁 CONCURSO CULTURAL</span>
+    <h1 style="font-size:36px;margin:0">${esc(COPA.nome)}</h1>
+    <span class="mut">De ${dataBR(COPA.inicio)} a ${dataBR(COPA.fim)}</span>
+    <span class="small" style="line-height:1.45">O projeto que a galera mais curtir na Comunidade leva peça nova pra casa.</span>
+  </div>
+  <b>Prêmios</b>
+  ${COPA.premios.map(premio).join('')}
+  <b>Como participar</b>
+  <div class="card" style="gap:12px">
+    ${[['1', 'Deixe seu projeto público na Comunidade'], ['2', 'Lance pelo menos 1 gasto no projeto'], ['3', 'Siga o prep-pro.app no Instagram'], ['4', 'Chame a galera para curtir o seu projeto']].map(([n, t]) => `<div class="row" style="gap:12px;align-items:center"><span style="flex:none;width:34px;height:34px;border-radius:50%;background:var(--acc);color:#111;display:grid;place-items:center;font-weight:800">${n}</span><span>${t}</span></div>`).join('')}
+  </div>
+  <b>Ranking agora</b>
+  ${R.length ? `<div class="card" style="gap:0;padding:4px 14px">${R.slice(0, 10).map((x, i) => `<div class="row between" style="padding:10px 0;border-bottom:${i < Math.min(R.length, 10) - 1 ? '1px solid var(--line)' : 'none'};gap:10px"><span class="row" style="gap:10px;min-width:0"><b style="width:26px;color:${i < 2 ? 'var(--acc2)' : 'var(--mut)'}">${i + 1}º</b><span style="min-width:0"><b>${esc(x.nome)}</b><span class="tiny mut" style="display:block">${esc(x.carro || 'Carro do sonho')} · ${esc(x.dono)}${x.uf ? ' · ' + esc(x.uf) : ''}</span></span></span><span class="small" style="flex:none">❤️ <b>${+x.curtidas || 0}</b></span></div>`).join('')}</div>` : '<p class="small mut">Nenhum projeto público ainda.</p>'}
+  <span class="tiny mut">Na versão final o ranking só conta quem cumprir os passos 1 a 3. Empate: vence quem tiver mais itens instalados.</span>
+  <b>Regulamento (rascunho)</b>
+  <div class="card small mut" style="gap:8px;line-height:1.45">
+    <span>• Concurso cultural, sem sorteio e sem compra. Participação gratuita para quem tem conta no prep-pro.app.</span>
+    <span>• Vence o projeto público com mais curtidas na Comunidade no fim do período. Curtidas de contas falsas ou compradas desclassificam.</span>
+    <span>• Cada pessoa concorre com 1 projeto. O vencedor é avisado pelo e-mail da conta e tem 7 dias para responder.</span>
+    <span>• Prêmio entregue pela 16X Consultoria Ltda (CNPJ 63.103.868/0001-37), sem troca por dinheiro.</span>
+    <span>• Confirmar o texto final com o contador ou advogado antes de liberar.</span>
+  </div>`;
 }
 
 // ---------------- Convite para mostrar o projeto na Comunidade ----------------
