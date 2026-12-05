@@ -256,7 +256,7 @@ const TIPO_COR = { peca: ['#10273A', '#8CCBF7'], mao_de_obra: ['#3A3010', '#FFD6
 const COLORS = ['#9A2A2A','#C9A227','#2D5F94','#2E8B57','#7A4FB5','#D2691E'];
 
 const S = { user: null, view: 'loading', mode: 'entrar', projects: [], cars: [], draft: null, step: 1, P: null, tab: 'marchas', gview: 'lista', phase: null, busy: false, armed: null, form: null, pick: { brand: '', q: '' }, pickOpen: false };
-const APP_VERSION = '11.5';
+const APP_VERSION = '11.5.1';
 const LOGO = `<span class="lgt">PREP-PRO<b>.APP</b></span><svg class="vento" viewBox="748 84 222 152" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="11" stroke-linecap="round"><path d="M760,132 H870 a22,22 0 1 0 -22,-22"/><path d="M770,168 H930 a26,26 0 1 1 -26,26"/><path d="M760,204 H850"/></g></svg>`;
 const $app = document.getElementById('app');
 // Barra fina no topo enquanto algo carrega
@@ -1830,7 +1830,7 @@ function viewShare() {
   <p class="mut" style="margin-top:-6px">Mostre a evolução do ${esc(p.nome)} para a galera.</p>
   <div class="card" style="padding:10px;align-items:center">${S.shImg ? `<img src="${S.shImg.url}" alt="Imagem do projeto para compartilhar" style="width:100%;max-width:360px;border-radius:14px;display:block">` : '<div class="center mut" style="padding:60px 0">Montando a imagem…</div>'}</div>
   ${'publico' in p ? `<div class="card">
-    <label class="row" style="gap:12px;align-items:flex-start"><input type="checkbox" data-shpub ${p.publico ? 'checked' : ''} style="width:24px;height:24px;accent-color:var(--acc);flex:none;margin-top:2px"><span><b>Link para acompanhar</b><br><span class="small mut">Quem tiver o link vê o plano, as peças que você usou (com o link da loja quando tiver oferta) e o dinamômetro. Sem seus contatos.</span></span></label>
+    <label class="row" style="gap:12px;align-items:flex-start"><input type="checkbox" data-shpub ${p.publico ? 'checked' : ''} style="width:24px;height:24px;accent-color:var(--acc);flex:none;margin-top:2px"><span><b>Mostrar na Comunidade</b><br><span class="small mut">O projeto aparece na Comunidade e ganha um link para compartilhar. Quem abrir vê o plano, as peças que você usou (com o link da loja quando tiver oferta) e o dinamômetro. Sem seus contatos.</span></span></label>
     ${p.publico ? `<label class="row" style="gap:12px;align-items:flex-start"><input type="checkbox" data-shval ${p.publico_valores ? 'checked' : ''} style="width:24px;height:24px;accent-color:var(--acc);flex:none;margin-top:2px"><span><b>Mostrar quanto já investi</b><br><span class="small mut">Desligado, ninguém vê o total nem o preço que você pagou em cada peça.</span></span></label>
     <div class="row" style="gap:8px"><input readonly value="${esc(shareUrl('link'))}" style="flex:1;min-width:0" aria-label="Link do projeto"><button class="btn ghost sm" id="shcopy">Copiar</button></div>` : ''}
   </div>` : ''}
@@ -1841,7 +1841,7 @@ function viewShare() {
 async function setPublico(campo, v) {
   const { data, error } = await sb.from('projects').update({ [campo]: v }).eq('id', S.P.p.id).select('publico,publico_valores,slug').single();
   if (error) return fail(error);
-  Object.assign(S.P.p, data); toast(campo === 'publico' ? (v ? 'Link liberado ✓' : 'Link desligado. Ninguém mais acessa.') : (v ? 'Valores visíveis no link.' : 'Valores escondidos.'));
+  Object.assign(S.P.p, data); toast(campo === 'publico' ? (v ? 'Projeto na Comunidade ✓' : 'Saiu da Comunidade. O link foi desligado.') : (v ? 'Valores visíveis no link.' : 'Valores escondidos.'));
   return openShare();
 }
 async function shareImage(r) {
