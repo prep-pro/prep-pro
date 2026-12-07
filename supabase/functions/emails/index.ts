@@ -48,7 +48,7 @@ function montar(e: any, sair: string) {
   if (e.tipo === "lembrete_2d") {
     const proj = x.projeto ? esc(x.projeto) : "seu projeto";
     return {
-      assunto: `${nome ? nome + ", o" : "O"} ${proj} está te esperando 🔧`,
+      assunto: `${nome ? nome + ", seu" : "Seu"} projeto ${x.projeto ? "\"" + x.projeto + "\" " : ""}no prep-pro.app`,
       html: layout({
         titulo: `${proj} está te esperando`, sub: "Leva 2 minutos para deixar o projeto vivo.",
         corpo: `<p style="margin:0 0 14px">${nome ? nome + ", você" : "Você"} criou o plano no prep-pro.app, mas ainda não lançou nenhum gasto. É aí que o app começa a trabalhar por você: mostra quanto já foi, quanto falta e o que vem em seguida.</p>`,
@@ -101,7 +101,7 @@ Deno.serve(async (req) => {
     const m = montar(e, sair);
     const r = await fetch("https://api.resend.com/emails", {
       method: "POST", headers: { Authorization: `Bearer ${RESEND}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from: FROM, to: [e.email], reply_to: "contato@prep-pro.app", subject: m.assunto, html: m.html, headers: { "List-Unsubscribe": `<${sair}>` } }),
+      body: JSON.stringify({ from: FROM, to: [e.email], reply_to: "contato@prep-pro.app", subject: m.assunto, html: m.html, text: m.html.replace(/<style[\s\S]*?<\/style>/g, "").replace(/<a [^>]*href="([^"]+)"[^>]*>([^<]*)<\/a>/g, "$2: $1").replace(/<br>|<\/p>|<\/tr>/g, "\n").replace(/<[^>]+>/g, " ").replace(/[ \t]+/g, " ").replace(/\n\s+/g, "\n").trim(), headers: { "List-Unsubscribe": `<${sair}>` } }),
     });
     const j = await r.json().catch(() => ({}));
     res.push({ tipo: e.tipo, ok: r.ok, erro: r.ok ? undefined : j?.message });
