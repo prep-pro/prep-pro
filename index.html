@@ -256,7 +256,7 @@ const TIPO_COR = { peca: ['#10273A', '#8CCBF7'], mao_de_obra: ['#3A3010', '#FFD6
 const COLORS = ['#9A2A2A','#C9A227','#2D5F94','#2E8B57','#7A4FB5','#D2691E'];
 
 const S = { user: null, view: 'loading', mode: 'entrar', projects: [], cars: [], draft: null, step: 1, P: null, tab: 'marchas', gview: 'lista', phase: null, busy: false, armed: null, form: null, pick: { brand: '', q: '' }, pickOpen: false };
-const APP_VERSION = '11.5.1';
+const APP_VERSION = '11.6';
 const LOGO = `<span class="lgt">PREP-PRO<b>.APP</b></span><svg class="vento" viewBox="748 84 222 152" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="11" stroke-linecap="round"><path d="M760,132 H870 a22,22 0 1 0 -22,-22"/><path d="M770,168 H930 a26,26 0 1 1 -26,26"/><path d="M760,204 H850"/></g></svg>`;
 const $app = document.getElementById('app');
 // Barra fina no topo enquanto algo carrega
@@ -884,6 +884,7 @@ function stageCard(s, n) {
       <div class="row between"><b>${esc(s.nome)}</b><span class="tiny mut">sugestão: ${esc(s.quem_faz || '—')}</span></div>
       <input class="who" data-who="${s.id}" value="${esc(st.quem_faz || '')}" placeholder="Nome da oficina ou do profissional">
       <div class="chips"><button class="chip xs ${st.quem_faz === 'Eu mesmo' ? 'on' : ''}" data-self="${s.id}">Eu mesmo</button>${s.e_legalizacao ? '' : prepChips(s.id)}</div>
+      ${s.e_legalizacao ? '' : pedidoVinculoStage(s, st)}
       ${s.e_legalizacao ? `<div class="legal">${/coleção/i.test(s.nome) ? 'Certificado emitido por clube credenciado na Senatran, depois o Detran troca a placa.' : 'Vistoria em ITL credenciada, depois da autorização do Detran.'}</div>` : ''}
     </div>`;
   }
@@ -1682,6 +1683,21 @@ function prepCard() {
     </div>`).join('') : `<span class="small mut">Ainda não tem preparador cadastrado ${esc(r.onde)}. Conhece algum? Indique o prep-pro.app para ele.</span>`}
     <span class="tiny mut">Destaque é um espaço pago pelo preparador. "Verificado" quer dizer que o prep-pro.app confirmou que a oficina existe; não é garantia do serviço.</span>
   </div>`;
+}
+function pedidoVinculoStage(s, st) {
+  if (!st.quem_faz || st.quem_faz === 'Eu mesmo') return '';
+  const p = (S.preps || []).find(x => x.nome_oficina === st.quem_faz); if (!p) return '';
+  const v = ((S.P && S.P.vinc) || []).find(x => x.preparador_id === p.user_id);
+  if (v) return `<span class="tiny mut">${v.status === 'aprovado' ? '✓ ' + esc(p.nome_oficina) + ' confirmou que preparou este carro.' : v.status === 'recusado' ? esc(p.nome_oficina) + ' não confirmou.' : 'Aguardando ' + esc(p.nome_oficina) + ' confirmar no app.'}</span>`;
+  return `<button class="btn ghost sm" data-pedirvinc="${p.user_id}|${s.id}">🔧 Ele já fez? Pedir para confirmar no projeto</button>
+    <span class="tiny mut" style="line-height:1.4">Depois que ele confirmar, o nome dele aparece no projeto e na Comunidade, e o carro entra na vitrine dele.</span>`;
+}
+async function pedirVinculoStage(prepId, stageId) {
+  const s = (S.P.stages || []).find(x => x.id === stageId);
+  const { data, error } = await sb.rpc('indicar_preparador', { p_project: S.P.p.id, p_preparador: prepId, p_servico: s ? s.nome.replace(/^Stage \d+ · /, '') : '' });
+  if (error) return fail(error);
+  toast(data === 'aprovado' ? 'Pronto ✓' : 'Pedido enviado! Avisamos quando ele confirmar.');
+  await carregarVinculos(S.P.p.id); render();
 }
 function prepChips(stageId) {
   const st = S.P.pst[stageId] || {};
@@ -3112,6 +3128,7 @@ $app.addEventListener('click', async ev => {
   if (ds.cx) return moveCaixa(ds.cx);
   if (ds.delcx) return delCaixa(ds.delcx);
   if (id === 'saveficha') return saveFichaAll();
+  if (ds.pedirvinc) { const [pid, sid] = ds.pedirvinc.split('|'); return pedirVinculoStage(pid, sid); }
   if (ds.self) { await saveStage(ds.self, { quem_faz: 'Eu mesmo' }); render(); return syncMarcha(); }
   if (ds.cyc) return toggleCycle(ds.cyc);
   if (id === 'closecyc') return closeCycle();
