@@ -41,8 +41,8 @@ function montar(e: any, sair: string) {
     assunto: `Bem-vindo ao prep-pro.app${nome ? ", " + nome : ""}!`,
     html: layout({
       titulo: `Bem-vindo ao prep-pro.app${nome ? ", " + nome : ""}!`, sub: "O plano e o custo da preparação do seu carro em um só lugar.",
-      corpo: `<p style="margin:0 0 14px">Sua conta está pronta. Agora você pode montar o plano em 5 marchas, controlar peças e gastos e mostrar a evolução do carro na Comunidade.</p><p style="margin:0 0 14px">Para se inspirar, veja como o <a href="${APP}/?p=6d91b9ae6f" style="color:#FF8A3D;font-weight:bold;text-decoration:none">Caminhãozinho</a>, uma S10 4.3 V6, está sendo preparado.</p>`,
-      passos: ["Marque as peças que você já tem", "Lance o primeiro gasto", "Mostre o projeto na Comunidade"], cta: "Abrir meu projeto", link: APP, sair,
+      corpo: `<p style="margin:0 0 14px">Sua conta está pronta. Agora você pode montar o plano em 5 marchas, controlar peças e gastos e mostrar a evolução do carro na Comunidade.</p><p style="margin:0 0 14px">Para se inspirar, veja como o <a href="${APP}/?p=6d91b9ae6f&utm_source=email_boas_vindas" style="color:#FF8A3D;font-weight:bold;text-decoration:none">Caminhãozinho</a>, uma S10 4.3 V6, está sendo preparado.</p>`,
+      passos: ["Marque as peças que você já tem", "Lance o primeiro gasto", "Mostre o projeto na Comunidade"], cta: "Abrir meu projeto", link: `${APP}/?utm_source=email_boas_vindas`, sair,
     }),
   };
   if (e.tipo === "lembrete_2d") {
@@ -52,7 +52,7 @@ function montar(e: any, sair: string) {
       html: layout({
         titulo: `${proj} está te esperando`, sub: "Leva 2 minutos para deixar o projeto vivo.",
         corpo: `<p style="margin:0 0 14px">${nome ? nome + ", você" : "Você"} criou o plano no prep-pro.app, mas ainda não lançou nenhum gasto. É aí que o app começa a trabalhar por você: mostra quanto já foi, quanto falta e o que vem em seguida.</p>`,
-        passos: ["Marque as peças que você já tem no carro", "Lance a primeira peça, frete ou mão de obra", "Coloque uma foto e mostre na Comunidade"], cta: "Continuar meu projeto", link: APP, sair,
+        passos: ["Marque as peças que você já tem no carro", "Lance a primeira peça, frete ou mão de obra", "Coloque uma foto e mostre na Comunidade"], cta: "Continuar meu projeto", link: `${APP}/?utm_source=email_lembrete`, sair,
       }),
     };
   }
@@ -62,7 +62,7 @@ function montar(e: any, sair: string) {
     html: layout({
       titulo: `${cliente} marcou você como preparador`, sub: `Projeto: ${proj}`,
       corpo: `<p style="margin:0 0 14px">${cliente} informou no prep-pro.app que foi ${esc(x.oficina || "a sua oficina")} quem preparou o ${proj}. Confirme com um toque: o carro entra na sua vitrine de projetos e o seu nome aparece no projeto e na Comunidade.</p><p style="margin:0 0 14px">Cliente novo vê o seu trabalho real, com as peças e os cv no dinamômetro.</p>`,
-      cta: "Confirmar o projeto", link: `${APP}/?painel`, sair,
+      cta: "Confirmar o projeto", link: `${APP}/?painel&utm_source=email_preparador`, sair,
     }),
   };
 }
