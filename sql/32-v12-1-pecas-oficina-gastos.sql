@@ -1,0 +1,2 @@
+-- v12.1 · Peças na oficina usa os gastos do tipo Peça (previstos ou realizados). Aplicada via MCP como v12_1_pecas_oficina_gastos
+-- + pecas_oficina sem o filtro de valor_realizado. Ver histórico de migrações no Supabase para o SQL completo.

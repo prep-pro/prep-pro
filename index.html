@@ -256,7 +256,7 @@ const TIPO_COR = { peca: ['#10273A', '#8CCBF7'], mao_de_obra: ['#3A3010', '#FFD6
 const COLORS = ['#9A2A2A','#C9A227','#2D5F94','#2E8B57','#7A4FB5','#D2691E'];
 
 const S = { user: null, view: 'loading', mode: 'entrar', projects: [], cars: [], draft: null, step: 1, P: null, tab: 'marchas', gview: 'lista', phase: null, busy: false, armed: null, form: null, pick: { brand: '', q: '' }, pickOpen: false };
-const APP_VERSION = '12';
+const APP_VERSION = '12.1';
 const LOGO = `<span class="lgt">PREP-PRO<b>.APP</b></span><svg class="vento" viewBox="748 84 222 152" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="11" stroke-linecap="round"><path d="M760,132 H870 a22,22 0 1 0 -22,-22"/><path d="M770,168 H930 a26,26 0 1 1 -26,26"/><path d="M760,204 H850"/></g></svg>`;
 const $app = document.getElementById('app');
 // Barra fina no topo enquanto algo carrega
@@ -816,7 +816,7 @@ function viewProject() {
   <div class="col" id="money" style="gap:6px">${moneyStrip()}</div>
   ${cardPrimeirosPassos()}
   <div class="tabs"><button class="${S.tab === 'marchas' ? 'on' : ''}" data-tab="marchas">Marcha</button><button class="${S.tab === 'gastos' ? 'on' : ''}" data-tab="gastos">Gastos</button><button class="${S.tab === 'diario' ? 'on' : ''}" data-tab="diario">Diário</button></div>
-  ${S.tab === 'marchas' ? viewPhase() + (S.phase >= 4 ? cardQuemPreparou() + cardPecasOficina() : '') : S.tab === 'gastos' ? viewGastos() : viewDiary()}`;
+  ${S.tab === 'marchas' ? viewPhase() + (S.phase >= 4 ? cardQuemPreparou() + cardPecasOficina() : '') : S.tab === 'gastos' ? viewGastos() + (S.gview === 'lista' ? cardPecasOficina() : '') : viewDiary()}`;
 }
 function phaseHead() {
   const n = S.phase, f = progress()[n - 1];
@@ -2035,27 +2035,30 @@ async function carregarVinculos(pid) {
   S.P.vinc = error ? [] : (data || []);
   if (S.view === 'project' && S.tab === 'marchas' && S.phase >= 4) render();
 }
+const pecaOficina = e => e.tipo === 'peca';
+function pecaInstalada(e) { if (e.instalado_em) return true; const it = e.project_item_id && S.P.items.find(i => i.id === e.project_item_id); return !!(it && it.status === 'instalado' && !e.oficina_id); }
 function cardPecasOficina() {
   const V = ((S.P && S.P.vinc) || []).filter(v => v.status !== 'recusado'); if (!V.length) return '';
   const pid = V.some(v => v.preparador_id === S.entPrep) ? S.entPrep : V[0].preparador_id, vv = V.find(v => v.preparador_id === pid), nomeP = (vv.preparadores || {}).nome_oficina || 'preparador';
-  const its = S.P.items, comigo = its.filter(i => i.status === 'comprado' && !i.oficina_id), la = its.filter(i => i.oficina_id === pid);
+  const its = S.P.exp.filter(pecaOficina), comigo = its.filter(e => !e.oficina_id && !pecaInstalada(e)), la = its.filter(e => e.oficina_id === pid);
   const sel = S.entSel || new Set(), z = S.entZap && S.entZap.prep === pid ? S.entZap : null;
-  const pill = i => i.status === 'instalado' ? '<span class="vst ok">Instalado ✓</span>' : i.recebido_em ? '<span class="vst" style="background:#14263a;color:#7fb5ef">Recebido ✓</span>' : '<span class="vst pend">Aguardando ele</span>';
+  const pill = e => e.instalado_em ? '<span class="vst ok">Instalado ✓</span>' : e.recebido_em ? '<span class="vst" style="background:#14263a;color:#7fb5ef">Recebido ✓</span>' : '<span class="vst pend">Aguardando ele</span>';
+  const sub = e => esc([e.fornecedor, e.valor_realizado == null ? 'prevista' : ''].filter(Boolean).join(' · '));
   return `<div class="card" style="gap:6px"><b>Peças na oficina</b>
-    <span class="small mut" style="line-height:1.4">Marque o que você deixou com o preparador. Ele confirma quando receber e quando instalar.</span>
+    <span class="small mut" style="line-height:1.4">Marque as peças que você deixou com o preparador. Ele confirma quando receber e quando instalar.</span>
     ${V.length > 1 ? `<div class="chips">${V.map(v => `<button class="chip xs ${v.preparador_id === pid ? 'on' : ''}" data-entprep="${v.preparador_id}">🔧 ${esc((v.preparadores || {}).nome_oficina || 'Preparador')}</button>`).join('')}</div>` : `<span class="tiny mut">🔧 ${esc(nomeP)}${vv.status === 'pendente' ? ' · ainda não confirmou o projeto, só vê as peças depois de confirmar' : ''}</span>`}
     ${z ? `<div class="card" style="background:#0f2418;border-color:#1f5a35;gap:8px"><b style="color:var(--ok2)">${z.itens.length === 1 ? 'Peça marcada como entregue ✓' : z.itens.length + ' peças marcadas como entregues ✓'}</b>
         <a class="btn" style="text-decoration:none;display:flex;align-items:center;justify-content:center;gap:8px" target="_blank" rel="noopener" href="${zapEntrega(vv, z.itens)}">💬 AVISAR NO WHATSAPP</a>
         <button class="link" id="entzapok" style="color:var(--mut);padding:2px 0">Fechar</button></div>` : ''}
-    <b class="small" style="margin-top:6px">Com você <span class="tiny mut" style="font-weight:400">· compradas</span></b>
-    ${comigo.length ? comigo.map(i => `<button class="vrow" data-entsel="${i.id}" style="background:none;border-left:0;border-right:0;border-bottom:0;color:var(--fg);text-align:left;width:100%;cursor:pointer;padding:9px 0">
-        <span style="width:20px;height:20px;border-radius:6px;border:2px solid ${sel.has(i.id) ? 'var(--acc)' : 'var(--line2,#3a3b40)'};background:${sel.has(i.id) ? 'var(--acc)' : 'transparent'};display:flex;align-items:center;justify-content:center;color:#1a0d05;font-size:13px;font-weight:800;flex-shrink:0">${sel.has(i.id) ? '✓' : ''}</span>
-        <span class="small" style="flex:1">${esc(itemName(i))}</span></button>`).join('')
+    <b class="small" style="margin-top:6px">Com você</b>
+    ${comigo.length ? comigo.map(e => `<button class="vrow" data-entsel="${e.id}" style="background:none;border-left:0;border-right:0;border-bottom:0;color:var(--fg);text-align:left;width:100%;cursor:pointer;padding:9px 0">
+        <span style="width:20px;height:20px;border-radius:6px;border:2px solid ${sel.has(e.id) ? 'var(--acc)' : '#3a3b40'};background:${sel.has(e.id) ? 'var(--acc)' : 'transparent'};display:flex;align-items:center;justify-content:center;color:#1a0d05;font-size:13px;font-weight:800;flex-shrink:0">${sel.has(e.id) ? '✓' : ''}</span>
+        <span class="col" style="gap:1px;flex:1;min-width:0"><span class="small">${esc(e.descricao || 'Peça')}</span>${sub(e) ? `<span class="tiny mut">${sub(e)}</span>` : ''}</span></button>`).join('')
       + `<button class="btn${sel.size ? '' : ' ghost'}" id="entregarpecas" style="margin-top:6px">${sel.size ? 'MARCAR ' + sel.size + (sel.size === 1 ? ' PEÇA' : ' PEÇAS') + ' COMO ENTREGUE' + (sel.size === 1 ? '' : 'S') : 'SELECIONE O QUE VOCÊ ENTREGOU'}</button>`
-      : `<span class="tiny mut">Nenhuma peça comprada com você. Marque as peças como Compradas nas marchas para aparecerem aqui.</span>`}
-    ${la.length ? `<b class="small" style="margin-top:8px">Com ${esc(nomeP)}</b>${la.map(i => `<div class="vrow" style="padding:8px 0"><div class="col" style="gap:1px;flex:1;min-width:0"><span class="small">${esc(itemName(i))}</span>
-        <span class="tiny mut">Entregue ${dataCurta(i.entregue_em)}${i.recebido_em ? ' · recebido ' + dataCurta(i.recebido_em) : ''}${i.status === 'instalado' && i.instalado_em ? ' · instalado ' + dataCurta(i.instalado_em) : ''}</span></div>
-        ${pill(i)}${i.status !== 'instalado' ? `<button class="x ${armed('de' + i.id) ? 'armed' : ''}" data-desent="${i.id}" aria-label="Desfazer">${armed('de' + i.id) ? 'Voltou?' : '×'}</button>` : ''}</div>`).join('')}` : ''}
+      : `<span class="tiny mut">${la.length ? 'Todas as suas peças já estão na oficina.' : 'Lance suas peças em Gastos (tipo Peça) para elas aparecerem aqui.'}</span>`}
+    ${la.length ? `<b class="small" style="margin-top:8px">Com ${esc(nomeP)}</b>${la.map(e => `<div class="vrow" style="padding:8px 0"><div class="col" style="gap:1px;flex:1;min-width:0"><span class="small">${esc(e.descricao || 'Peça')}</span>
+        <span class="tiny mut">Entregue ${dataCurta(e.entregue_em)}${e.recebido_em ? ' · recebida ' + dataCurta(e.recebido_em) : ''}${e.instalado_em ? ' · instalada ' + dataCurta(e.instalado_em) : ''}</span></div>
+        ${pill(e)}${!e.instalado_em ? `<button class="x ${armed('de' + e.id) ? 'armed' : ''}" data-desent="${e.id}" aria-label="Desfazer">${armed('de' + e.id) ? 'Voltou?' : '×'}</button>` : ''}</div>`).join('')}` : ''}
   </div>`;
 }
 function zapEntrega(v, itens) {
@@ -2070,13 +2073,13 @@ async function entregarPecas() {
   const { error } = await sb.rpc('entregar_pecas', { p_project: S.P.p.id, p_preparador: pid, p_itens: sel });
   if (error) return fail(error);
   const now = new Date().toISOString(), nomes = [];
-  S.P.items.forEach(i => { if (sel.includes(i.id)) { i.oficina_id = pid; i.entregue_em = now; i.recebido_em = null; nomes.push(itemName(i)); } });
+  S.P.exp.forEach(e => { if (sel.includes(e.id)) { e.oficina_id = pid; e.entregue_em = now; e.recebido_em = null; nomes.push(e.descricao || 'Peça'); } });
   S.entSel = new Set(); S.entZap = { prep: pid, itens: nomes }; px('PecasEntregues', { qtd: nomes.length }, true); render();
 }
 async function desfazerEntrega(id) {
   const { error } = await sb.rpc('desfazer_entrega', { p_item: id });
   if (error) return fail(error);
-  const i = S.P.items.find(x => x.id === id); if (i) { i.oficina_id = null; i.entregue_em = null; i.recebido_em = null; }
+  const e = S.P.exp.find(x => x.id === id); if (e) { e.oficina_id = null; e.entregue_em = null; e.recebido_em = null; }
   toast('Pronto, a peça voltou para a sua lista.'); render();
 }
 function cardQuemPreparou() {
