@@ -256,7 +256,7 @@ const TIPO_COR = { peca: ['#10273A', '#8CCBF7'], mao_de_obra: ['#3A3010', '#FFD6
 const COLORS = ['#9A2A2A','#C9A227','#2D5F94','#2E8B57','#7A4FB5','#D2691E'];
 
 const S = { user: null, view: 'loading', mode: 'entrar', projects: [], cars: [], draft: null, step: 1, P: null, tab: 'marchas', gview: 'lista', phase: null, busy: false, armed: null, form: null, pick: { brand: '', q: '' }, pickOpen: false };
-const APP_VERSION = '11.9';
+const APP_VERSION = '12';
 const LOGO = `<span class="lgt">PREP-PRO<b>.APP</b></span><svg class="vento" viewBox="748 84 222 152" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="11" stroke-linecap="round"><path d="M760,132 H870 a22,22 0 1 0 -22,-22"/><path d="M770,168 H930 a26,26 0 1 1 -26,26"/><path d="M760,204 H850"/></g></svg>`;
 const $app = document.getElementById('app');
 // Barra fina no topo enquanto algo carrega
@@ -574,7 +574,7 @@ function viewGarage() {
       <p class="tiny mut" style="margin:0">Ainda não tem o carro? Sem problema: dá para planejar o sonho antes de comprar.</p>
       <button class="btn" id="novo">COMEÇAR MEU PROJETO</button>
     </div>`}
-  ${S.prep && S.prep.ativo ? `<button class="card pcard comcard" id="oficinapainel" style="border-color:#5A3520"><span class="comico">🔧</span><span class="col" style="gap:2px;flex:1;min-width:0"><b>Minha oficina${S.pvPend ? ` <span style="background:var(--acc);color:#fff;border-radius:9px;padding:1px 7px;font-size:12px">${S.pvPend}</span>` : ''}</b><span class="small mut">${S.pvPend ? S.pvPend + (S.pvPend === 1 ? ' cliente marcou' : ' clientes marcaram') + ' você como preparador' : 'Sua vitrine de projetos e convites para clientes'}</span></span><span style="color:var(--acc2);font-size:24px;line-height:1">›</span></button>` : ''}
+  ${S.prep && S.prep.ativo ? `<button class="card pcard comcard" id="oficinapainel" style="border-color:#5A3520"><span class="comico">🔧</span><span class="col" style="gap:2px;flex:1;min-width:0"><b>Minha oficina${S.pvPend ? ` <span style="background:var(--acc);color:#fff;border-radius:9px;padding:1px 7px;font-size:12px">${S.pvPend}</span>` : ''}</b><span class="small mut">${S.pecasNovas ? S.pecasNovas + (S.pecasNovas === 1 ? ' peça entregue' : ' peças entregues') + ' para você confirmar' : S.pvPend ? S.pvPend + (S.pvPend === 1 ? ' cliente marcou' : ' clientes marcaram') + ' você como preparador' : 'Sua vitrine de projetos e convites para clientes'}</span></span><span style="color:var(--acc2);font-size:24px;line-height:1">›</span></button>` : ''}
   <button class="card pcard comcard" id="comunidade"><span class="comico">🏁</span><span class="col" style="gap:2px;flex:1;min-width:0"><b>Comunidade</b><span class="small mut">${S.projects.some(p => p.publico) ? 'Veja os projetos da galera' : 'Veja os projetos da galera e mostre o seu'}</span></span><span style="color:var(--acc2);font-size:24px;line-height:1">›</span></button>
   ${cuponsCard()}
   ${S.projects.length ? bannerCard(bannerFor('garagem')) : ''}`;
@@ -816,7 +816,7 @@ function viewProject() {
   <div class="col" id="money" style="gap:6px">${moneyStrip()}</div>
   ${cardPrimeirosPassos()}
   <div class="tabs"><button class="${S.tab === 'marchas' ? 'on' : ''}" data-tab="marchas">Marcha</button><button class="${S.tab === 'gastos' ? 'on' : ''}" data-tab="gastos">Gastos</button><button class="${S.tab === 'diario' ? 'on' : ''}" data-tab="diario">Diário</button></div>
-  ${S.tab === 'marchas' ? viewPhase() + (S.phase >= 4 ? cardQuemPreparou() : '') : S.tab === 'gastos' ? viewGastos() : viewDiary()}`;
+  ${S.tab === 'marchas' ? viewPhase() + (S.phase >= 4 ? cardQuemPreparou() + cardPecasOficina() : '') : S.tab === 'gastos' ? viewGastos() : viewDiary()}`;
 }
 function phaseHead() {
   const n = S.phase, f = progress()[n - 1];
@@ -2030,10 +2030,54 @@ function viewPublico() {
 const linkOficina = id => location.origin + '/?oficina=' + id;
 const limpaBusca = s => String(s || '').replace(/[^\p{L}\p{N} ]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 40);
 async function carregarVinculos(pid) {
-  const { data, error } = await sb.from('projeto_preparador').select('id,status,origem,servico,preparador_id,preparadores(nome_oficina,cidade,uf,verificado)').eq('project_id', pid).order('criado_em');
+  const { data, error } = await sb.from('projeto_preparador').select('id,status,origem,servico,preparador_id,preparadores(nome_oficina,cidade,uf,verificado,whatsapp)').eq('project_id', pid).order('criado_em');
   if (!S.P || S.P.p.id !== pid) return;
   S.P.vinc = error ? [] : (data || []);
   if (S.view === 'project' && S.tab === 'marchas' && S.phase >= 4) render();
+}
+function cardPecasOficina() {
+  const V = ((S.P && S.P.vinc) || []).filter(v => v.status !== 'recusado'); if (!V.length) return '';
+  const pid = V.some(v => v.preparador_id === S.entPrep) ? S.entPrep : V[0].preparador_id, vv = V.find(v => v.preparador_id === pid), nomeP = (vv.preparadores || {}).nome_oficina || 'preparador';
+  const its = S.P.items, comigo = its.filter(i => i.status === 'comprado' && !i.oficina_id), la = its.filter(i => i.oficina_id === pid);
+  const sel = S.entSel || new Set(), z = S.entZap && S.entZap.prep === pid ? S.entZap : null;
+  const pill = i => i.status === 'instalado' ? '<span class="vst ok">Instalado ✓</span>' : i.recebido_em ? '<span class="vst" style="background:#14263a;color:#7fb5ef">Recebido ✓</span>' : '<span class="vst pend">Aguardando ele</span>';
+  return `<div class="card" style="gap:6px"><b>Peças na oficina</b>
+    <span class="small mut" style="line-height:1.4">Marque o que você deixou com o preparador. Ele confirma quando receber e quando instalar.</span>
+    ${V.length > 1 ? `<div class="chips">${V.map(v => `<button class="chip xs ${v.preparador_id === pid ? 'on' : ''}" data-entprep="${v.preparador_id}">🔧 ${esc((v.preparadores || {}).nome_oficina || 'Preparador')}</button>`).join('')}</div>` : `<span class="tiny mut">🔧 ${esc(nomeP)}${vv.status === 'pendente' ? ' · ainda não confirmou o projeto, só vê as peças depois de confirmar' : ''}</span>`}
+    ${z ? `<div class="card" style="background:#0f2418;border-color:#1f5a35;gap:8px"><b style="color:var(--ok2)">${z.itens.length === 1 ? 'Peça marcada como entregue ✓' : z.itens.length + ' peças marcadas como entregues ✓'}</b>
+        <a class="btn" style="text-decoration:none;display:flex;align-items:center;justify-content:center;gap:8px" target="_blank" rel="noopener" href="${zapEntrega(vv, z.itens)}">💬 AVISAR NO WHATSAPP</a>
+        <button class="link" id="entzapok" style="color:var(--mut);padding:2px 0">Fechar</button></div>` : ''}
+    <b class="small" style="margin-top:6px">Com você <span class="tiny mut" style="font-weight:400">· compradas</span></b>
+    ${comigo.length ? comigo.map(i => `<button class="vrow" data-entsel="${i.id}" style="background:none;border-left:0;border-right:0;border-bottom:0;color:var(--fg);text-align:left;width:100%;cursor:pointer;padding:9px 0">
+        <span style="width:20px;height:20px;border-radius:6px;border:2px solid ${sel.has(i.id) ? 'var(--acc)' : 'var(--line2,#3a3b40)'};background:${sel.has(i.id) ? 'var(--acc)' : 'transparent'};display:flex;align-items:center;justify-content:center;color:#1a0d05;font-size:13px;font-weight:800;flex-shrink:0">${sel.has(i.id) ? '✓' : ''}</span>
+        <span class="small" style="flex:1">${esc(itemName(i))}</span></button>`).join('')
+      + `<button class="btn${sel.size ? '' : ' ghost'}" id="entregarpecas" style="margin-top:6px">${sel.size ? 'MARCAR ' + sel.size + (sel.size === 1 ? ' PEÇA' : ' PEÇAS') + ' COMO ENTREGUE' + (sel.size === 1 ? '' : 'S') : 'SELECIONE O QUE VOCÊ ENTREGOU'}</button>`
+      : `<span class="tiny mut">Nenhuma peça comprada com você. Marque as peças como Compradas nas marchas para aparecerem aqui.</span>`}
+    ${la.length ? `<b class="small" style="margin-top:8px">Com ${esc(nomeP)}</b>${la.map(i => `<div class="vrow" style="padding:8px 0"><div class="col" style="gap:1px;flex:1;min-width:0"><span class="small">${esc(itemName(i))}</span>
+        <span class="tiny mut">Entregue ${dataCurta(i.entregue_em)}${i.recebido_em ? ' · recebido ' + dataCurta(i.recebido_em) : ''}${i.status === 'instalado' && i.instalado_em ? ' · instalado ' + dataCurta(i.instalado_em) : ''}</span></div>
+        ${pill(i)}${i.status !== 'instalado' ? `<button class="x ${armed('de' + i.id) ? 'armed' : ''}" data-desent="${i.id}" aria-label="Desfazer">${armed('de' + i.id) ? 'Voltou?' : '×'}</button>` : ''}</div>`).join('')}` : ''}
+  </div>`;
+}
+function zapEntrega(v, itens) {
+  const pr = v.preparadores || {}, eu = ((S.perfil && S.perfil.nome) || '').split(' ')[0];
+  const txt = `Fala${pr.nome_oficina ? ', ' + pr.nome_oficina : ''}! ${eu ? 'Aqui é o ' + eu + '. ' : ''}Deixei aí as peças do ${S.P.p.nome}: ${itens.join(', ')}. Confirma o recebimento no prep-pro.app, assim a gente acompanha tudo por lá: https://prep-pro.app/?painel`;
+  return `https://wa.me/${pr.whatsapp ? zap(pr.whatsapp) : ''}?text=${encodeURIComponent(txt)}`;
+}
+async function entregarPecas() {
+  const V = ((S.P && S.P.vinc) || []).filter(v => v.status !== 'recusado'); if (!V.length) return;
+  const pid = V.some(v => v.preparador_id === S.entPrep) ? S.entPrep : V[0].preparador_id, sel = [...(S.entSel || [])];
+  if (!sel.length) return toast('Toque nas peças que você deixou na oficina.');
+  const { error } = await sb.rpc('entregar_pecas', { p_project: S.P.p.id, p_preparador: pid, p_itens: sel });
+  if (error) return fail(error);
+  const now = new Date().toISOString(), nomes = [];
+  S.P.items.forEach(i => { if (sel.includes(i.id)) { i.oficina_id = pid; i.entregue_em = now; i.recebido_em = null; nomes.push(itemName(i)); } });
+  S.entSel = new Set(); S.entZap = { prep: pid, itens: nomes }; px('PecasEntregues', { qtd: nomes.length }, true); render();
+}
+async function desfazerEntrega(id) {
+  const { error } = await sb.rpc('desfazer_entrega', { p_item: id });
+  if (error) return fail(error);
+  const i = S.P.items.find(x => x.id === id); if (i) { i.oficina_id = null; i.entregue_em = null; i.recebido_em = null; }
+  toast('Pronto, a peça voltou para a sua lista.'); render();
 }
 function cardQuemPreparou() {
   const V = (S.P && S.P.vinc) || [], ind = S.indPrep;
@@ -2092,9 +2136,28 @@ async function apagarVinculo(id, painel) {
 // painel do preparador
 async function carregarPainelPrep() {
   if (!S.prep || !S.prep.ativo) { S.pvPend = 0; return; }
-  const { data, error } = await sb.rpc('meus_vinculos_preparador'); if (error) return;
-  S.pv = data || []; const n = S.pv.filter(v => v.status === 'pendente' && v.origem === 'cliente').length;
+  const [r, pc] = await Promise.all([sb.rpc('meus_vinculos_preparador'), sb.rpc('pecas_oficina')]); if (r.error) return;
+  S.pv = r.data || []; S.pecasOf = pc.error ? [] : (pc.data || []);
+  S.pecasNovas = S.pecasOf.reduce((a, x) => a + x.comigo.filter(i => !i.recebido_em && i.status !== 'instalado').length, 0);
+  const n = S.pv.filter(v => v.status === 'pendente' && v.origem === 'cliente').length + S.pecasNovas;
   if (n !== S.pvPend) { S.pvPend = n; if (S.view === 'garage') render(); }
+}
+// peças que os clientes deixaram na oficina
+const dataCurta = d => d ? new Date(d).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) : '';
+function cardPecasPrep() {
+  const L = S.pecasOf || []; if (!L.length) return '';
+  return `<div class="card" style="gap:4px"><b>Peças dos clientes</b><span class="small mut" style="line-height:1.4">Confirme quando receber e quando instalar. O cliente acompanha tudo no projeto dele.</span>
+  ${L.map(x => `<div class="card" style="background:var(--card2);gap:2px;margin-top:8px"><div class="row between"><b class="small">${esc(x.projeto || 'Projeto')}${x.carro ? ' · ' + esc(x.carro) : ''}</b><span class="tiny mut">${esc(x.cliente || '')}</span></div>
+    ${x.comigo.map(i => `<div class="vrow" style="padding:8px 0"><div class="col" style="gap:1px;flex:1;min-width:0"><span class="small">${esc(i.nome)}</span>
+      <span class="tiny mut">${i.status === 'instalado' ? 'Instalado ' + dataCurta(i.instalado_em) : i.recebido_em ? 'Recebido ' + dataCurta(i.recebido_em) : 'Entregue ' + dataCurta(i.entregue_em) + ' · confirme'}</span></div>
+      ${i.status === 'instalado' ? `<span class="vst ok">Instalado ✓</span>` : i.recebido_em ? `<button class="btn sm" data-pof="${i.id}|instalei">Instalei</button>` : `<button class="btn sm" data-pof="${i.id}|recebi">Recebi</button>`}</div>`).join('')}
+    ${x.faltam.length ? `<span class="tiny mut" style="line-height:1.4;padding-top:6px">Ainda com o cliente: ${esc(x.faltam.join(', '))}</span>` : ''}</div>`).join('')}</div>`;
+}
+async function marcarPecaPrep(v) {
+  const [id, acao] = v.split('|');
+  const { error } = await sb.rpc('peca_oficina_marcar', { p_item: id, p_acao: acao });
+  if (error) return fail(error);
+  toast(acao === 'instalei' ? 'Instalada ✓ O projeto do cliente foi atualizado.' : 'Recebida ✓'); await carregarPainelPrep(); render();
 }
 async function openPainelPrep() {
   if (!S.prep) await loadPreps();
@@ -2116,6 +2179,7 @@ function viewPainelPrep() {
     <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm" id="vitrinever">Ver minha vitrine</button><button class="btn ghost sm" id="vitrineshare">Compartilhar link</button></div>
     <div class="kpis"><div class="kpi"><span>Projetos confirmados</span><b>${ok.length}</b></div><div class="kpi"><span>Aguardando você</span><b style="color:${pend.length ? 'var(--acc2)' : 'var(--fg)'}">${pend.length}</b></div></div>
   </div>
+  ${cardPecasPrep()}
   ${pend.length ? `<div class="card" style="gap:4px"><b>Clientes que marcaram você</b>${pend.map(v => `<div class="vrow" style="flex-wrap:wrap">
       <div class="col" style="gap:2px;flex:1;min-width:180px"><b class="small">${esc(v.projeto || 'Projeto')}${v.carro ? ' · ' + esc(v.carro) : ''}</b>
       <span class="tiny mut">${esc([v.cliente, v.cidade ? v.cidade + '/' + (v.uf || '') : '', v.servico].filter(Boolean).join(' · '))}</span></div>
@@ -3120,12 +3184,18 @@ $app.addEventListener('click', async ev => {
   if (id === 'ofback') { const bk = S.ofBack || {}; S.ofBack = null; if (bk.view === 'publico' && bk.slug) { history.replaceState(null, '', '/?p=' + bk.slug); return openPublico(bk.slug); } if (bk.view === 'project' && bk.pid && S.user) return openProject(bk.pid); if (bk.view === 'oficina-painel') return openPainelPrep(); history.replaceState(null, '', '/'); if (S.user) return loadGarage(); S.view = 'login'; return render(); }
   if (id === 'ofshare') { const u = linkOficina(S.ofId); if (navigator.share) { navigator.share({ title: S.of.nome + ' no prep-pro.app', url: u }).catch(() => {}); } else { navigator.clipboard && navigator.clipboard.writeText(u); toast('Link copiado ✓'); } return; }
   if (id === 'oficinapainel') return openPainelPrep();
+  if (id === 'entregarpecas') return entregarPecas();
+  if (id === 'entzapok') { S.entZap = null; return render(); }
   if (id === 'vitrinever') { S.ofBack = { view: 'oficina-painel' }; return openOficina(S.user.id); }
   if (id === 'vitrineshare') { const u = linkOficina(S.user.id); const txt = 'Veja os projetos que a ' + S.prep.nome_oficina + ' já preparou: ' + u; if (navigator.share) navigator.share({ text: txt }).catch(() => {}); else { window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank', 'noopener'); } return; }
   if (id === 'cvgerar') return gerarConvite();
   if (id === 'novoconvok') { S.novoConv = null; return render(); }
   if (ds.copiar) { try { await navigator.clipboard.writeText(ds.copiar); toast('Link copiado ✓'); } catch (e) { toast(ds.copiar); } return; }
   if (ds.vresp) return responderVinculo(ds.vresp);
+  if (ds.pof) return marcarPecaPrep(ds.pof);
+  if (ds.entsel) { const k = ds.entsel; S.entSel = S.entSel || new Set(); S.entSel.has(k) ? S.entSel.delete(k) : S.entSel.add(k); return render(); }
+  if (ds.entprep) { S.entPrep = ds.entprep; S.entSel = new Set(); return render(); }
+  if (ds.desent) { if (!arm('de' + ds.desent)) return; return desfazerEntrega(ds.desent); }
   if (ds.delvincp) { if (!arm('vi' + ds.delvincp)) return render(); return apagarVinculo(+ds.delvincp, true); }
   if (ds.delvinc) { if (!arm('vi' + ds.delvinc)) return render(); return apagarVinculo(+ds.delvinc, false); }
   if (id === 'indabrir') { S.indPrep = { q: '', res: null, sel: null }; render(); return buscarPreparadores(); }
