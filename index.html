@@ -269,7 +269,7 @@ const TIPO_COR = { peca: ['#10273A', '#8CCBF7'], mao_de_obra: ['#3A3010', '#FFD6
 const COLORS = ['#9A2A2A','#C9A227','#2D5F94','#2E8B57','#7A4FB5','#D2691E'];
 
 const S = { user: null, view: 'loading', mode: null, projects: [], cars: [], draft: null, step: 1, P: null, tab: 'marchas', gview: 'lista', phase: null, busy: false, armed: null, form: null, pick: { brand: '', q: '' }, pickOpen: false };
-const APP_VERSION = '12.4';
+const APP_VERSION = '12.5';
 const LOGO = `<span class="lgt">PREP-PRO<b>.APP</b></span><svg class="vento" viewBox="748 84 222 152" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="11" stroke-linecap="round"><path d="M760,132 H870 a22,22 0 1 0 -22,-22"/><path d="M770,168 H930 a26,26 0 1 1 -26,26"/><path d="M760,204 H850"/></g></svg>`;
 const $app = document.getElementById('app');
 // Barra fina no topo enquanto algo carrega
@@ -513,6 +513,7 @@ function viewLogin() {
     <label class="f">Senha<input id="senha" type="password" autocomplete="${signup ? 'new-password' : 'current-password'}" placeholder="mínimo 6 caracteres"></label>
     ${signup ? `<label class="row" style="gap:12px;align-items:flex-start"><input id="stermos" type="checkbox" style="width:22px;height:22px;accent-color:var(--acc);flex:none;margin-top:1px"><span class="small">Tenho 18 anos ou mais, li e aceito os <button class="link" id="termos" style="padding:0;font-size:inherit">Termos de Uso (EULA) e a Política de Privacidade</button></span></label>
     <span class="tiny mut" style="margin-top:-4px">Só isso. Nome e cidade a gente pergunta depois, com o seu carro já na tela.</span>` : ''}
+    <div id="tsbox" style="min-height:0;display:flex;justify-content:center"></div>
     <button class="btn" id="go" ${S.busy ? 'disabled' : ''}>${signup ? 'CRIAR MINHA CONTA' : 'ENTRAR'}</button>
     ${signup ? `<div class="row" style="justify-content:center;gap:6px"><span class="small mut">Já tem conta?</span><button class="link" data-mode="entrar">Entrar</button></div>`
       : `<div class="row" style="justify-content:flex-end"><button class="link" id="forgot" style="color:var(--mut)">Esqueci a senha</button></div>
@@ -535,30 +536,50 @@ async function doAuth() {
     meta = { termos: g('stermos').checked, origem: refCadastro() || lsGet('pp_origem') || null };
     if (!meta.termos) { track('cadastro_erro', { detalhe: 'termos' }); return toast('Para criar a conta, marque que aceita os termos de uso.'); }
   }
+  if (tsFaltando()) { if (criar) track('cadastro_erro', { detalhe: 'captcha_pendente' }); return toast('Aguarde a verificação de segurança terminar e toque de novo.'); }
   // Não redesenha a tela: assim nada do que foi digitado se perde se der erro
   const btn = g('go'), txt = btn.textContent; btn.disabled = true; btn.textContent = 'Aguarde…';
   const solta = () => { btn.disabled = false; btn.textContent = txt; };
   try {
     if (criar) {
       track('cadastro_enviado');
-      const { data, error } = await sb.auth.signUp({ email, password: senha, options: { data: meta } });
+      const { data, error } = await sb.auth.signUp({ email, password: senha, options: { data: meta, captchaToken: tsToken() } });
       if (error) { track('cadastro_erro', { detalhe: String(error.message || error).slice(0, 120) }); throw error; }
       track('cadastro_ok'); S.recemCriado = true;
       px('CompleteRegistration', { content_name: 'cadastro' });
       if (!data.session) { S.mode = 'entrar'; render(); return toast('Conta criada! Confirme pelo link que chegou no seu e-mail e depois entre.'); }
       S.user = data.user;
     } else {
-      const { data, error } = await sb.auth.signInWithPassword({ email, password: senha });
+      const { data, error } = await sb.auth.signInWithPassword({ email, password: senha, options: { captchaToken: tsToken() } });
       if (error) throw error;
       S.user = data.user;
     }
     await loadGarage();
   } catch (e) { solta(); fail(e); }
 }
+// Verificação antirrobô (Cloudflare Turnstile). O Supabase confere o token no login, no cadastro e no "esqueci a senha".
+const TURNSTILE_KEY = '0x4AAAAAAGq0ebapzaR56NWL';
+let tsWid = null, tsBox = null;
+function tsCarregar() {
+  if (window.turnstile || document.getElementById('tsjs') || !/prep-pro\.app$/.test(location.hostname)) return;
+  const sc = document.createElement('script'); sc.id = 'tsjs'; sc.async = true; sc.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=tsPronto'; document.head.appendChild(sc);
+}
+window.tsPronto = () => tsMontar();
+function tsMontar() {
+  const el = document.getElementById('tsbox'); if (!el || !window.turnstile) return;
+  if (tsBox === el && tsWid !== null) return;
+  try { if (tsWid !== null) turnstile.remove(tsWid); } catch (e) {}
+  S.tsToken = null; tsBox = el;
+  tsWid = turnstile.render(el, { sitekey: TURNSTILE_KEY, theme: 'dark', language: 'pt-br', size: 'flexible', appearance: 'interaction-only',
+    callback: t => { S.tsToken = t; }, 'expired-callback': () => { S.tsToken = null; }, 'error-callback': () => { S.tsToken = null; } });
+}
+function tsToken() { const t = S.tsToken; S.tsToken = null; try { if (tsWid !== null) turnstile.reset(tsWid); } catch (e) {} return t || undefined; }
+function tsFaltando() { return !!(window.turnstile && tsWid !== null && !S.tsToken); }
 async function forgot() {
   const email = document.getElementById('email').value.trim();
   if (!email) return toast('Digite o seu e-mail acima e toque de novo em "Esqueci a senha".');
-  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+  if (tsFaltando()) return toast('Aguarde a verificação de segurança terminar e toque de novo.');
+  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname, captchaToken: tsToken() });
   if (error) return fail(error);
   toast('Enviamos um link para ' + email + '. Abra no iPhone para criar a nova senha.');
 }
@@ -3132,6 +3153,7 @@ function render() {
   document.body.dataset.v = (v === 'login' || v === 'newpass') ? 'entrada' : 'app';
   $app.innerHTML = v === 'login' ? viewLogin() : v === 'newpass' ? viewNewPass() : v === 'garage' ? viewGarage() : v === 'wizard' ? viewWizard() : v === 'project' ? viewProject() : v === 'expense' ? viewForm()
     : v === 'dyno' ? viewDyno() : v === 'completar' ? viewCompletar() : v === 'perfil' ? viewPerfil() : v === 'planos' ? viewPlanos() : v === 'cupons' ? viewCupons() : v === 'acupom' ? viewCupomForm() : v === 'admin' ? viewAdmin() : v === 'feedback' ? viewFeedback() : v === 'aoffer' ? viewOfferForm() : v === 'abanner' ? viewBannerForm() : v === 'share' ? viewShare() : v === 'publico' ? viewPublico() : v === 'comunidade' ? viewComunidade() : v === 'oficina' ? viewOficina() : v === 'oficina-painel' ? viewPainelPrep() : v === 'convite' ? viewConvite() : '<div class="center mut">Carregando…</div>';
+  if (v === 'login' && document.getElementById('tsbox')) { tsCarregar(); tsMontar(); } else if (tsWid !== null) { try { turnstile.remove(tsWid); } catch (e) {} tsWid = null; tsBox = null; }
   $app.insertAdjacentHTML('beforeend', `<footer class="ver">${v !== 'feedback' && v !== 'loading' ? '<button class="link" id="fbabrir" style="font-size:13px;margin-bottom:10px">💬 Enviar sugestão ou erro</button><br>' : ''}prep-pro.app é uma ferramenta da 16X Consultoria Ltda.<br>© ${new Date().getFullYear()} · Todos os direitos reservados · versão ${APP_VERSION}</footer>`);
   if (S.sheet) $app.insertAdjacentHTML('beforeend', viewSheet());
   if (S.modal) $app.insertAdjacentHTML('beforeend', viewModal());
