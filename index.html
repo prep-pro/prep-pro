@@ -27,7 +27,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap">
 <style>
-:root{--bg:#0E0F11;--card:#1A1C20;--card2:#15171A;--line:#2A2D33;--line2:#3A3E45;--fg:#F2EFEA;--mut:#A7AAB0;--mut2:#C9C6C0;--acc:#FF6A1F;--acc2:#FF8A4C;--ok:#3DBE7A;--ok2:#7FE0A8;--warn:#FFB27A;--bad:#FF7A7A}
+:root{--bg:#0E0F11;--card:rgba(26,28,32,.84);--card2:rgba(21,23,26,.86);--line:#2A2D33;--line2:#3A3E45;--fg:#F2EFEA;--mut:#A7AAB0;--mut2:#C9C6C0;--acc:#FF6A1F;--acc2:#FF8A4C;--ok:#3DBE7A;--ok2:#7FE0A8;--warn:#FFB27A;--bad:#FF7A7A}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 /* Resposta ao toque: tudo que é tocável "afunda" um pouco ao ser pressionado */
 button,.chip,.pcard{transition:transform .09s ease,filter .09s ease,border-color .15s ease}
@@ -58,10 +58,11 @@ button:active:not(:disabled),.chip:active{transform:scale(.97);filter:brightness
 #carregando::before{content:'';position:absolute;top:0;left:-40%;width:40%;height:100%;background:var(--acc);animation:corre 1s ease-in-out infinite}
 @keyframes corre{to{left:100%}}
 @media (prefers-reduced-motion:reduce){button,.chip,.pcard{transition:none}.spin,#carregando::before{animation-duration:2.5s}}
-html,body{margin:0;background:var(--bg);color:var(--fg);font-family:Barlow,system-ui,sans-serif;font-size:16px}
-body{min-height:100vh;min-height:100dvh}
-.ebg{position:fixed;inset:0;z-index:0;background:linear-gradient(180deg,rgba(14,15,17,.35),rgba(14,15,17,.6) 45%,rgba(14,15,17,.86)),url(/fundo-entrada.jpg) center 55%/cover;pointer-events:none}
-.ebg~*{position:relative;z-index:1}
+html{background:var(--bg)}
+html,body{margin:0;color:var(--fg);font-family:Barlow,system-ui,sans-serif;font-size:16px}
+body{min-height:100vh;min-height:100dvh;background:transparent}
+.ebg{position:fixed;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(14,15,17,.35),rgba(14,15,17,.6) 45%,rgba(14,15,17,.86)),url(/fundo-entrada.jpg) center 55%/cover;pointer-events:none}
+body[data-v=app] .ebg{background:linear-gradient(180deg,rgba(14,15,17,.78),rgba(14,15,17,.88) 40%,rgba(14,15,17,.93)),url(/fundo-entrada.jpg) center 55%/cover}
 .ehero{display:flex;flex-direction:column;gap:10px;padding:18px 0 2px}
 .ehero h1{font-size:38px;line-height:.93;margin:0;text-shadow:0 3px 14px rgba(0,0,0,.6)}.ehero h1 b{color:var(--acc)}
 .etop{display:flex;justify-content:space-between;align-items:center}
@@ -74,7 +75,7 @@ body{min-height:100vh;min-height:100dvh}
 .eh{font-size:12px;letter-spacing:1px;text-transform:uppercase;color:#9a9790;margin:10px 0 -4px}
 #app{max-width:520px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 18px) 18px calc(env(safe-area-inset-bottom) + 28px);display:flex;flex-direction:column;gap:14px}
 h1,h2,.cond{font-family:'Barlow Condensed',sans-serif}
-h1{margin:0;font-weight:700;font-size:34px;line-height:1}
+h1{margin:0;font-weight:700;font-size:34px;line-height:1}h1 b{color:var(--acc);font-weight:inherit}
 h2{margin:0;font-weight:700;font-size:24px;line-height:1.05}
 p{margin:0}
 .mut{color:var(--mut)}.small{font-size:13px}.tiny{font-size:12px}
@@ -87,7 +88,7 @@ p{margin:0}
 @keyframes vento{to{stroke-dashoffset:0}}
 .row{display:flex;align-items:center;gap:10px}.between{justify-content:space-between}
 .col{display:flex;flex-direction:column;gap:10px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.card{-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px}
 .card.hot{border-color:var(--acc)}
 button{font-family:inherit;cursor:pointer}
 .btn{height:52px;border:0;border-radius:14px;background:var(--acc);color:#0E0F11;font:700 18px 'Barlow Condensed',sans-serif;letter-spacing:1px;width:100%}
@@ -101,7 +102,7 @@ button{font-family:inherit;cursor:pointer}
 .x.armed{background:#6E2A2A;color:#fff;width:auto;padding:0 8px;font-size:12px;font-weight:700}
 .link{background:none;border:0;color:var(--acc2);font:600 14px Barlow,sans-serif;padding:8px 0}
 label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--mut)}
-input,textarea,select{height:48px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--fg);padding:0 14px;font:500 16px Barlow,sans-serif;width:100%}
+input,textarea,select{height:48px;border-radius:12px;border:1px solid var(--line);background:rgba(20,22,25,.92);color:var(--fg);padding:0 14px;font:500 16px Barlow,sans-serif;width:100%}
 select{appearance:none;-webkit-appearance:none}
 textarea{height:96px;padding:12px 14px;resize:vertical}
 input.who,input.add{height:42px;background:var(--card2)}
@@ -268,7 +269,7 @@ const TIPO_COR = { peca: ['#10273A', '#8CCBF7'], mao_de_obra: ['#3A3010', '#FFD6
 const COLORS = ['#9A2A2A','#C9A227','#2D5F94','#2E8B57','#7A4FB5','#D2691E'];
 
 const S = { user: null, view: 'loading', mode: null, projects: [], cars: [], draft: null, step: 1, P: null, tab: 'marchas', gview: 'lista', phase: null, busy: false, armed: null, form: null, pick: { brand: '', q: '' }, pickOpen: false };
-const APP_VERSION = '12.2.2';
+const APP_VERSION = '12.3';
 const LOGO = `<span class="lgt">PREP-PRO<b>.APP</b></span><svg class="vento" viewBox="748 84 222 152" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="11" stroke-linecap="round"><path d="M760,132 H870 a22,22 0 1 0 -22,-22"/><path d="M770,168 H930 a26,26 0 1 1 -26,26"/><path d="M760,204 H850"/></g></svg>`;
 const $app = document.getElementById('app');
 // Barra fina no topo enquanto algo carrega
@@ -468,8 +469,7 @@ function viewEntrada() {
   const L = (v.lista || []).slice(), vistos = new Set(), lista = [];
   L.forEach(x => { if (!vistos.has(x.objetivo)) { vistos.add(x.objetivo); lista.push(x); } }); L.forEach(x => { if (!lista.includes(x)) lista.push(x); });
   const cta = `<button class="btn" data-ecriar="1" style="font-size:20px">CRIAR MEU PROJETO GRÁTIS</button>`;
-  return `<div class="ebg"></div>
-  <div class="etop"><div class="brand" style="margin:0">${LOGO}</div><button class="link" data-mode="entrar" style="color:#e8e4de;font-size:15px">Entrar</button></div>
+  return `<div class="etop"><div class="brand" style="margin:0">${LOGO}</div><button class="link" data-mode="entrar" style="color:#e8e4de;font-size:15px">Entrar</button></div>
   <div class="ehero">
     <h1>Todo carro preparado <b>começou como um sonho.</b></h1>
     <p style="font-size:16px;line-height:1.45;margin:0;color:#e6e2dc">Planeje a preparação na ordem certa, controle cada peça e cada real e mostre pra galera.</p>
@@ -491,8 +491,8 @@ function viewLogin() {
   const signup = S.mode === 'criar';
   return `
   <div class="brand">${LOGO}</div>
-  <h1 style="font-size:40px">Todo carro preparado começou como um sonho.</h1>
-  <p class="mut">As 5 Marchas: do sonho ao carro pronto, na ordem certa.</p>
+  <h1 style="font-size:38px;line-height:.93;text-shadow:0 3px 14px rgba(0,0,0,.6)">Todo carro preparado <b>começou como um sonho.</b></h1>
+  <p style="margin:0;color:#e6e2dc">As 5 Marchas: do sonho ao carro pronto, na ordem certa.</p>
   ${lsGet('pp_painel') ? '<div class="card hot" style="gap:4px"><b>🔧 Um cliente marcou você como preparador</b><span class="small mut" style="line-height:1.4">Entre com a conta da sua oficina para confirmar o projeto e colocar o carro na sua vitrine.</span></div>' : ''}
   ${lsGet('pp_vinculo') ? '<div class="card hot" style="gap:4px"><b>🔧 Um preparador quer registrar o seu carro</b><span class="small mut" style="line-height:1.4">Entre ou crie sua conta grátis para confirmar que foi ele quem preparou o seu projeto.</span></div>' : ''}
   <button class="link" id="comunidade" style="align-self:flex-start;padding:2px 0;font-weight:600">🏁 Ver projetos da comunidade ›</button>
@@ -3093,6 +3093,8 @@ function chartAcum() {
 // ---------------- Render e eventos ----------------
 function render() {
   const v = S.view; S._bn = 0;
+  if (!document.querySelector('.ebg')) document.body.insertAdjacentHTML('afterbegin', '<div class="ebg"></div>');
+  document.body.dataset.v = (v === 'login' || v === 'newpass') ? 'entrada' : 'app';
   $app.innerHTML = v === 'login' ? viewLogin() : v === 'newpass' ? viewNewPass() : v === 'garage' ? viewGarage() : v === 'wizard' ? viewWizard() : v === 'project' ? viewProject() : v === 'expense' ? viewForm()
     : v === 'dyno' ? viewDyno() : v === 'completar' ? viewCompletar() : v === 'perfil' ? viewPerfil() : v === 'planos' ? viewPlanos() : v === 'cupons' ? viewCupons() : v === 'acupom' ? viewCupomForm() : v === 'admin' ? viewAdmin() : v === 'feedback' ? viewFeedback() : v === 'aoffer' ? viewOfferForm() : v === 'abanner' ? viewBannerForm() : v === 'share' ? viewShare() : v === 'publico' ? viewPublico() : v === 'comunidade' ? viewComunidade() : v === 'oficina' ? viewOficina() : v === 'oficina-painel' ? viewPainelPrep() : v === 'convite' ? viewConvite() : '<div class="center mut">Carregando…</div>';
   $app.insertAdjacentHTML('beforeend', `<footer class="ver">${v !== 'feedback' && v !== 'loading' ? '<button class="link" id="fbabrir" style="font-size:13px;margin-bottom:10px">💬 Enviar sugestão ou erro</button><br>' : ''}prep-pro.app é uma ferramenta da 16X Consultoria Ltda.<br>© ${new Date().getFullYear()} · Todos os direitos reservados · versão ${APP_VERSION}</footer>`);
