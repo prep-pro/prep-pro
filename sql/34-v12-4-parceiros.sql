@@ -1,0 +1,1 @@
+-- v12.4 · profiles.origem/origem_em, handle_new_user grava meta.origem, RPC gravar_origem (contas < 2 dias), relatorio_parceiros(inicio, fim) só admin. Aplicadas via MCP: v12_4_parceiros, v12_4_parceiros_fix.

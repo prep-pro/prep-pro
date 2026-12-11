@@ -269,7 +269,7 @@ const TIPO_COR = { peca: ['#10273A', '#8CCBF7'], mao_de_obra: ['#3A3010', '#FFD6
 const COLORS = ['#9A2A2A','#C9A227','#2D5F94','#2E8B57','#7A4FB5','#D2691E'];
 
 const S = { user: null, view: 'loading', mode: null, projects: [], cars: [], draft: null, step: 1, P: null, tab: 'marchas', gview: 'lista', phase: null, busy: false, armed: null, form: null, pick: { brand: '', q: '' }, pickOpen: false };
-const APP_VERSION = '12.3.1';
+const APP_VERSION = '12.4';
 const LOGO = `<span class="lgt">PREP-PRO<b>.APP</b></span><svg class="vento" viewBox="748 84 222 152" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="11" stroke-linecap="round"><path d="M760,132 H870 a22,22 0 1 0 -22,-22"/><path d="M770,168 H930 a26,26 0 1 1 -26,26"/><path d="M760,204 H850"/></g></svg>`;
 const $app = document.getElementById('app');
 // Barra fina no topo enquanto algo carrega
@@ -436,6 +436,16 @@ function origemAtual() {
   if (o) lsSet('pp_origem', o);
   return o || lsGet('pp_origem') || '';
 }
+// Link de parceiro/campanha: guarda o primeiro (?ref= ou utm_source) por 30 dias, para atribuir o cadastro
+function refCadastro() {
+  try {
+    const q = new URLSearchParams(location.search), r = (q.get('ref') || q.get('utm_source') || '').toLowerCase().replace(/[^a-z0-9_.-]/g, '').slice(0, 40);
+    const atual = JSON.parse(lsGet('pp_ref') || 'null');
+    if (r && (!atual || Date.now() - atual.t > 30 * 864e5)) { lsSet('pp_ref', JSON.stringify({ r, t: Date.now() })); return r; }
+    return atual && Date.now() - atual.t <= 30 * 864e5 ? atual.r : '';
+  } catch (e) { return ''; }
+}
+refCadastro();
 function track(tipo, extra) {
   try {
     sb.from('eventos').insert(Object.assign({ visitante: visitante(), user_id: S.user ? S.user.id : null, tipo, pagina: String(S.view || '').slice(0, 60),
@@ -522,7 +532,7 @@ async function doAuth() {
   if (!email || senha.length < 6) { if (criar) track('cadastro_erro', { detalhe: 'campos' }); return toast('Preencha e-mail e uma senha com 6 ou mais caracteres.'); }
   let meta = null;
   if (criar) {
-    meta = { termos: g('stermos').checked };
+    meta = { termos: g('stermos').checked, origem: refCadastro() || lsGet('pp_origem') || null };
     if (!meta.termos) { track('cadastro_erro', { detalhe: 'termos' }); return toast('Para criar a conta, marque que aceita os termos de uso.'); }
   }
   // Não redesenha a tela: assim nada do que foi digitado se perde se der erro
@@ -568,6 +578,7 @@ async function loadGarage() {
   const { data, error } = await sb.from('projects').select('*, car_models(marca,modelo,versao,motor,tipo), project_items(status), project_expenses(valor_previsto,valor_realizado)').order('criado_em');
   if (error) { S.view = 'garage'; S.projects = []; render(); return fail(error); }
   S.projects = data; S.view = 'garage'; render(); loadCapas().catch(() => {});
+  if (S.perfil && !S.perfil.origem && (refCadastro() || lsGet('pp_origem'))) sb.rpc('gravar_origem', { p_origem: refCadastro() || lsGet('pp_origem') }).then(({ data }) => { if (data) S.perfil.origem = refCadastro() || lsGet('pp_origem'); });
   if (S.recemCriado && !S.projects.length) { S.recemCriado = false; return startWizard(); }
   try {
     if (S.user.user_metadata && S.user.user_metadata.preparador && !S.prep && !localStorage.getItem('pp_prep_conv')) { localStorage.setItem('pp_prep_conv', '1'); return openPerfil(true); }
@@ -1502,13 +1513,37 @@ async function openAdmin(tab) {
   if (S.atab === 'sugestoes') await loadAdminSug();
   if (S.atab === 'fotos') await loadAdminFotos();
   if (S.atab === 'copa') await loadCopa();
+  if (S.atab === 'indicacoes') await loadIndicacoes();
   render();
+}
+// Indicações: cadastros por link de parceiro e quantos ficaram ativos (base para pagar parceiro)
+async function loadIndicacoes() {
+  const hoje = new Date(), ini = S.indIni || new Date(hoje.getFullYear(), hoje.getMonth(), 1).toISOString().slice(0, 10), fim = S.indFim || hoje.toISOString().slice(0, 10);
+  S.indIni = ini; S.indFim = fim;
+  const { data, error } = await sb.rpc('relatorio_parceiros', { p_inicio: ini, p_fim: fim });
+  S.ind = error ? [] : (data || []); if (error) toast('Não consegui carregar o relatório.');
+}
+function viewIndicacoes() {
+  const L = S.ind || [], valor = +(lsGet('pp_ind_valor') || 10);
+  return `<div class="card" style="gap:6px"><b>Indicações por link</b>
+    <span class="small mut" style="line-height:1.4">Conta como <b>ativo</b> quem entrou pelo link, criou projeto com carro, fez uma ação real (gasto, 3 itens ou diário) e voltou ao app em outro dia, em até 14 dias. E-mails descartáveis ficam de fora.</span>
+    <div class="row" style="gap:8px"><label class="f" style="flex:1">De<input type="date" id="indini" value="${S.indIni || ''}"></label><label class="f" style="flex:1">Até<input type="date" id="indfim" value="${S.indFim || ''}"></label></div>
+    <div class="row" style="gap:8px;align-items:flex-end"><label class="f" style="flex:1">R$ por ativo<input id="indvalor" inputmode="decimal" value="${valor}"></label><button class="btn sm" id="indok">ATUALIZAR</button></div>
+  </div>
+  ${L.length ? L.map(x => `<div class="card" style="gap:4px"><div class="row between"><b>${esc(x.origem)}</b><b style="color:var(--acc)">${brl((x.origem === '(sem link)' ? 0 : x.ativos) * valor)}</b></div>
+    <div class="kpis" style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:4px">
+      <div class="kpi"><span class="tiny mut">Cadastros</span><b>${x.cadastros}</b></div><div class="kpi"><span class="tiny mut">Com projeto</span><b>${x.com_projeto}</b></div>
+      <div class="kpi"><span class="tiny mut">Ativos</span><b style="color:var(--ok2)">${x.ativos}</b></div><div class="kpi"><span class="tiny mut">Em análise</span><b>${x.em_analise}</b></div></div>
+    ${x.descartaveis ? `<span class="tiny" style="color:var(--bad)">${x.descartaveis} com e-mail descartável (não contam)</span>` : ''}
+    ${x.origem !== '(sem link)' ? `<span class="tiny mut">Link: prep-pro.app/?ref=${esc(x.origem)}</span>` : ''}</div>`).join('') : '<p class="small mut">Nenhum cadastro no período.</p>'}`;
 }
 function tplItemName(id) { for (const s of S.adminTpl || []) { const t = (s.template_items || []).find(t => t.id === id); if (t) return t.nome; } return ''; }
 function viewAdmin() {
   const t = S.atab;
   let body = '';
-  if (t === 'copa') {
+  if (t === 'indicacoes') {
+    body = viewIndicacoes();
+  } else if (t === 'copa') {
     body = viewCopaPrevia();
   } else if (t === 'ofertas') {
     body = `<button class="btn" data-aoffer="new">+ NOVA OFERTA</button>
@@ -1545,7 +1580,7 @@ function viewAdmin() {
       <div class="card" style="gap:0;padding:4px 14px"><b style="padding:10px 0">Banners</b>${bn.map(x => `<div class="item"><span class="nm">${esc(x.nome)}</span><b>${x.n}</b></div>`).join('') || '<p class="small mut">Sem banners.</p>'}</div>`;
   }
   return `<div class="row"><button class="icon-btn" id="adback" aria-label="Voltar">${back}</button><h1 style="font-size:30px">Admin</h1></div>
-    <div class="tabs">${[['metricas', 'Métricas'], ['sugestoes', 'Sugestões' + (S.sugNovas ? ' (' + S.sugNovas + ')' : '')], ['fotos', 'Fotos' + (S.fotoNovas ? ' (' + S.fotoNovas + ')' : '')], ['ofertas', 'Ofertas'], ['cupons', 'Cupons'], ['parceiros', 'Banners'], ['preparadores', 'Preparad.'], ['usuarios', 'Usuários'], ['cliques', 'Cliques'], ['copa', 'Copa 🔒']].map(x => `<button class="${t === x[0] ? 'on' : ''}" data-atab="${x[0]}">${x[1]}</button>`).join('')}</div>
+    <div class="tabs">${[['metricas', 'Métricas'], ['sugestoes', 'Sugestões' + (S.sugNovas ? ' (' + S.sugNovas + ')' : '')], ['fotos', 'Fotos' + (S.fotoNovas ? ' (' + S.fotoNovas + ')' : '')], ['ofertas', 'Ofertas'], ['cupons', 'Cupons'], ['parceiros', 'Banners'], ['preparadores', 'Preparad.'], ['usuarios', 'Usuários'], ['indicacoes', 'Indicações'], ['cliques', 'Cliques'], ['copa', 'Copa 🔒']].map(x => `<button class="${t === x[0] ? 'on' : ''}" data-atab="${x[0]}">${x[1]}</button>`).join('')}</div>
     ${body}`;
 }
 async function loadMetricas() {
@@ -3140,6 +3175,7 @@ $app.addEventListener('click', async ev => {
   if (id === 'completar') return salvarCompletar();
   if (id === 'termos') { ev.preventDefault(); return showTermos(); }
   if (id === 'evoltar') { S.mode = null; render(); return window.scrollTo(0, 0); }
+  if (id === 'indok') { const g = x => document.getElementById(x); S.indIni = g('indini').value; S.indFim = g('indfim').value; lsSet('pp_ind_valor', String(parseFloat((g('indvalor').value || '10').replace(',', '.')) || 10)); await loadIndicacoes(); return render(); }
   if (id === 'ircompletar') { S.view = 'completar'; render(); return window.scrollTo(0, 0); }
   if (id === 'verplanos') return openPlanos();
   if (id === 'plback' || id === 'plback2') return planosBack();
