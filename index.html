@@ -269,7 +269,7 @@ const TIPO_COR = { peca: ['#10273A', '#8CCBF7'], mao_de_obra: ['#3A3010', '#FFD6
 const COLORS = ['#9A2A2A','#C9A227','#2D5F94','#2E8B57','#7A4FB5','#D2691E'];
 
 const S = { user: null, view: 'loading', mode: null, projects: [], cars: [], draft: null, step: 1, P: null, tab: 'marchas', gview: 'lista', phase: null, busy: false, armed: null, form: null, pick: { brand: '', q: '' }, pickOpen: false };
-const APP_VERSION = '12.3';
+const APP_VERSION = '12.3.1';
 const LOGO = `<span class="lgt">PREP-PRO<b>.APP</b></span><svg class="vento" viewBox="748 84 222 152" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="11" stroke-linecap="round"><path d="M760,132 H870 a22,22 0 1 0 -22,-22"/><path d="M770,168 H930 a26,26 0 1 1 -26,26"/><path d="M760,204 H850"/></g></svg>`;
 const $app = document.getElementById('app');
 // Barra fina no topo enquanto algo carrega
@@ -451,7 +451,7 @@ window.addEventListener('appinstalled', () => track('instalar'));
 window.addEventListener('scroll', () => { if (S.view === 'login' && mostrarEntrada() && !S.entradaRolou && scrollY > 500) { S.entradaRolou = 1; track('entrada_rolou'); } }, { passive: true });
 
 // ---------------- Entrada (quem chega pela 1ª vez) ----------------
-const mostrarEntrada = () => !S.mode && (/[?&]entrada\b/.test(location.search) || (!lsGet('pp_conta') && !lsGet('pp_painel') && !lsGet('pp_vinculo')));
+const mostrarEntrada = () => !S.mode && !lsGet('pp_painel') && !lsGet('pp_vinculo');
 async function carregarVitrine() {
   if (S.vit !== undefined) return; S.vit = null;
   const [v, c] = await Promise.all([sb.rpc('vitrine_inicio'), sb.rpc('comunidade', { p_limite: 6, p_offset: 0, p_objetivo: null })]).catch(() => [{}, {}]);
@@ -490,7 +490,7 @@ function viewLogin() {
   if (mostrarEntrada()) return viewEntrada();
   const signup = S.mode === 'criar';
   return `
-  <div class="brand">${LOGO}</div>
+  <div class="row between" style="align-items:center"><div class="brand" style="margin:0">${LOGO}</div>${lsGet('pp_painel') || lsGet('pp_vinculo') ? '' : '<button class="link" id="evoltar" style="color:#e8e4de">‹ Início</button>'}</div>
   <h1 style="font-size:38px;line-height:.93;text-shadow:0 3px 14px rgba(0,0,0,.6)">Todo carro preparado <b>começou como um sonho.</b></h1>
   <p style="margin:0;color:#e6e2dc">As 5 Marchas: do sonho ao carro pronto, na ordem certa.</p>
   ${lsGet('pp_painel') ? '<div class="card hot" style="gap:4px"><b>🔧 Um cliente marcou você como preparador</b><span class="small mut" style="line-height:1.4">Entre com a conta da sua oficina para confirmar o projeto e colocar o carro na sua vitrine.</span></div>' : ''}
@@ -3139,6 +3139,7 @@ $app.addEventListener('click', async ev => {
   if (id === 'dyback') { S.dy = null; S.view = 'project'; S.tab = 'marchas'; S.phase = S.dyBack || S.phase; render(); return irParaFase(); }
   if (id === 'completar') return salvarCompletar();
   if (id === 'termos') { ev.preventDefault(); return showTermos(); }
+  if (id === 'evoltar') { S.mode = null; render(); return window.scrollTo(0, 0); }
   if (id === 'ircompletar') { S.view = 'completar'; render(); return window.scrollTo(0, 0); }
   if (id === 'verplanos') return openPlanos();
   if (id === 'plback' || id === 'plback2') return planosBack();
@@ -3184,7 +3185,7 @@ $app.addEventListener('click', async ev => {
   if (ds.mode) { if (S.mode !== ds.mode) { S.mode = ds.mode; render(); window.scrollTo(0, 0); if (ds.mode === 'criar') { track('clicou_criar'); setTimeout(() => document.getElementById('email')?.focus(), 50); } } return; }
   if (id === 'forgot') return forgot();
   if (id === 'savepass') return savePass();
-  if (id === 'logout') { await sb.auth.signOut(); S.view = 'login'; S.mode = 'entrar'; window.scrollTo(0, 0); return render(); }
+  if (id === 'logout') { await sb.auth.signOut(); S.view = 'login'; S.mode = null; window.scrollTo(0, 0); return render(); }
   if (id === 'preset') return startWizard(true);
   if (id === 'novo') return startWizard(false);
   if (ds.open) {
