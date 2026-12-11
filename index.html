@@ -268,7 +268,7 @@ const TIPO_COR = { peca: ['#10273A', '#8CCBF7'], mao_de_obra: ['#3A3010', '#FFD6
 const COLORS = ['#9A2A2A','#C9A227','#2D5F94','#2E8B57','#7A4FB5','#D2691E'];
 
 const S = { user: null, view: 'loading', mode: null, projects: [], cars: [], draft: null, step: 1, P: null, tab: 'marchas', gview: 'lista', phase: null, busy: false, armed: null, form: null, pick: { brand: '', q: '' }, pickOpen: false };
-const APP_VERSION = '12.2';
+const APP_VERSION = '12.2.1';
 const LOGO = `<span class="lgt">PREP-PRO<b>.APP</b></span><svg class="vento" viewBox="748 84 222 152" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="11" stroke-linecap="round"><path d="M760,132 H870 a22,22 0 1 0 -22,-22"/><path d="M770,168 H930 a26,26 0 1 1 -26,26"/><path d="M760,204 H850"/></g></svg>`;
 const $app = document.getElementById('app');
 // Barra fina no topo enquanto algo carrega
@@ -450,7 +450,7 @@ window.addEventListener('appinstalled', () => track('instalar'));
 window.addEventListener('scroll', () => { if (S.view === 'login' && mostrarEntrada() && !S.entradaRolou && scrollY > 500) { S.entradaRolou = 1; track('entrada_rolou'); } }, { passive: true });
 
 // ---------------- Entrada (quem chega pela 1ª vez) ----------------
-const mostrarEntrada = () => !S.mode && !lsGet('pp_conta') && !lsGet('pp_painel') && !lsGet('pp_vinculo');
+const mostrarEntrada = () => !S.mode && (/[?&]entrada\b/.test(location.search) || (!lsGet('pp_conta') && !lsGet('pp_painel') && !lsGet('pp_vinculo')));
 async function carregarVitrine() {
   if (S.vit !== undefined) return; S.vit = null;
   const [v, c] = await Promise.all([sb.rpc('vitrine_inicio'), sb.rpc('comunidade', { p_limite: 6, p_offset: 0, p_objetivo: null })]).catch(() => [{}, {}]);
