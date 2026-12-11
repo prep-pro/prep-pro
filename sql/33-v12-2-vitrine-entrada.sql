@@ -1,0 +1,2 @@
+-- v12.2 · Página de entrada: profiles.ocultar_anonimo + RPC vitrine_inicio() (anon). Aplicada via MCP como v12_2_vitrine_entrada.
+-- Retorna: projetos, modelos, gasto total e até 8 projetos privados anônimos (modelo, motor, objetivo, orçamento arredondado entre R$1 mil e R$2 mi, itens).

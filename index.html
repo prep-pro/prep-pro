@@ -60,6 +60,18 @@ button:active:not(:disabled),.chip:active{transform:scale(.97);filter:brightness
 @media (prefers-reduced-motion:reduce){button,.chip,.pcard{transition:none}.spin,#carregando::before{animation-duration:2.5s}}
 html,body{margin:0;background:var(--bg);color:var(--fg);font-family:Barlow,system-ui,sans-serif;font-size:16px}
 body{min-height:100vh;min-height:100dvh}
+.ebg{position:fixed;inset:0;z-index:0;background:linear-gradient(180deg,rgba(14,15,17,.35),rgba(14,15,17,.6) 45%,rgba(14,15,17,.86)),url(/fundo-entrada.jpg) center 55%/cover;pointer-events:none}
+.ebg~*{position:relative;z-index:1}
+.ehero{min-height:min(78vh,620px);display:flex;flex-direction:column;justify-content:flex-end;gap:12px;padding-bottom:6px}
+.ehero h1{font-size:46px;line-height:.93;margin:0;text-shadow:0 3px 14px rgba(0,0,0,.6)}.ehero h1 b{color:var(--acc)}
+.etop{display:flex;justify-content:space-between;align-items:center}
+.est{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.est div,.epj{background:rgba(23,24,27,.72);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);border:1px solid #2A2B30;border-radius:14px}
+.est div{padding:10px 6px;text-align:center}.est b{display:block;font:800 25px 'Barlow Condensed',sans-serif;color:var(--acc)}.est span{font-size:11.5px;color:#cfcac2;line-height:1.25;display:block}
+.egrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.epj{padding:12px}.epj .m{font:800 20px/1 'Barlow Condensed',sans-serif;text-transform:uppercase}.epj .e{font-size:12.5px;color:#cfcac2;margin-top:3px}
+.etag{display:inline-block;font-size:10.5px;padding:3px 8px;border-radius:99px;margin-top:9px;font-weight:700;background:#3a1d0d;color:#FFB27F}
+.eh{font-size:12px;letter-spacing:1px;text-transform:uppercase;color:#9a9790;margin:10px 0 -4px}
 #app{max-width:520px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 18px) 18px calc(env(safe-area-inset-bottom) + 28px);display:flex;flex-direction:column;gap:14px}
 h1,h2,.cond{font-family:'Barlow Condensed',sans-serif}
 h1{margin:0;font-weight:700;font-size:34px;line-height:1}
@@ -255,8 +267,8 @@ const TIPOS = { peca: 'Peça', mao_de_obra: 'Mão de obra', frete: 'Frete', serv
 const TIPO_COR = { peca: ['#10273A', '#8CCBF7'], mao_de_obra: ['#3A3010', '#FFD66B'], frete: ['#2A1A3A', '#C9A8FF'], servico: ['#143222', '#7FE0A8'], outro: ['#2A2D33', '#C9C6C0'] };
 const COLORS = ['#9A2A2A','#C9A227','#2D5F94','#2E8B57','#7A4FB5','#D2691E'];
 
-const S = { user: null, view: 'loading', mode: 'entrar', projects: [], cars: [], draft: null, step: 1, P: null, tab: 'marchas', gview: 'lista', phase: null, busy: false, armed: null, form: null, pick: { brand: '', q: '' }, pickOpen: false };
-const APP_VERSION = '12.1';
+const S = { user: null, view: 'loading', mode: null, projects: [], cars: [], draft: null, step: 1, P: null, tab: 'marchas', gview: 'lista', phase: null, busy: false, armed: null, form: null, pick: { brand: '', q: '' }, pickOpen: false };
+const APP_VERSION = '12.2';
 const LOGO = `<span class="lgt">PREP-PRO<b>.APP</b></span><svg class="vento" viewBox="748 84 222 152" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="11" stroke-linecap="round"><path d="M760,132 H870 a22,22 0 1 0 -22,-22"/><path d="M770,168 H930 a26,26 0 1 1 -26,26"/><path d="M760,204 H850"/></g></svg>`;
 const $app = document.getElementById('app');
 // Barra fina no topo enquanto algo carrega
@@ -435,9 +447,47 @@ function registrarVisita(slug) {
   if (novo) track('visita', { detalhe: app ? 'app instalado' : null, slug: slug ? String(slug).slice(0, 20) : null });
 }
 window.addEventListener('appinstalled', () => track('instalar'));
+window.addEventListener('scroll', () => { if (S.view === 'login' && mostrarEntrada() && !S.entradaRolou && scrollY > 500) { S.entradaRolou = 1; track('entrada_rolou'); } }, { passive: true });
+
+// ---------------- Entrada (quem chega pela 1ª vez) ----------------
+const mostrarEntrada = () => !S.mode && !lsGet('pp_conta') && !lsGet('pp_painel') && !lsGet('pp_vinculo');
+async function carregarVitrine() {
+  if (S.vit !== undefined) return; S.vit = null;
+  const [v, c] = await Promise.all([sb.rpc('vitrine_inicio'), sb.rpc('comunidade', { p_limite: 6, p_offset: 0, p_objetivo: null })]).catch(() => [{}, {}]);
+  S.vit = (v && v.data) || {}; const com = (c && Array.isArray(c.data) ? c.data : []).sort((a, b) => (b.capa ? 1 : 0) - (a.capa ? 1 : 0) || (b.feitos || 0) - (a.feitos || 0));
+  S.vitCom = com.slice(0, 1);
+  S.comCapas = S.comCapas || {}; const paths = S.vitCom.map(x => x.capa).filter(x => x && !S.comCapas[x]);
+  if (paths.length) { const { data: sg } = await sb.storage.from('diario').createSignedUrls(paths, 3600).catch(() => ({})); (sg || []).forEach(x => { if (x.signedUrl) S.comCapas[x.path] = x.signedUrl; }); }
+  if (S.view === 'login' && mostrarEntrada()) render();
+}
+function viewEntrada() {
+  if (S.vit === undefined) carregarVitrine();
+  if (!S.entradaVista) { S.entradaVista = 1; track('entrada_ver'); }
+  const v = S.vit || {}, k = n => n >= 1000 ? 'R$ ' + fmtNum(Math.round(n / 1000)) + ' mil' : brl(n || 0);
+  // mais variedade: um de cada objetivo primeiro
+  const L = (v.lista || []).slice(), vistos = new Set(), lista = [];
+  L.forEach(x => { if (!vistos.has(x.objetivo)) { vistos.add(x.objetivo); lista.push(x); } }); L.forEach(x => { if (!lista.includes(x)) lista.push(x); });
+  const cta = `<button class="btn" data-ecriar="1" style="font-size:20px">CRIAR MEU PROJETO GRÁTIS</button>`;
+  return `<div class="ebg"></div>
+  <div class="etop"><div class="brand" style="margin:0">${LOGO}</div><button class="link" data-mode="entrar" style="color:#e8e4de;font-size:15px">Entrar</button></div>
+  <div class="ehero">
+    <h1>Todo carro preparado <b>começou como um sonho.</b></h1>
+    <p style="font-size:16px;line-height:1.45;margin:0;color:#e6e2dc">Planeje a preparação na ordem certa, controle cada peça e cada real e mostre pra galera.</p>
+    ${cta}<span class="tiny" style="text-align:center;color:#bdb8b0">Leva 1 minuto · sem cartão</span>
+  </div>
+  ${v.projetos ? `<div class="est"><div><b>${fmtNum(v.projetos)}</b><span>projetos na garagem</span></div><div><b>${fmtNum(v.modelos)}</b><span>modelos de carro</span></div><div><b>${k(+v.gasto)}</b><span>em peças controladas</span></div></div>` : ''}
+  ${lista.length ? `<div class="eh">Projetos sendo montados agora</div><div class="egrid">${lista.slice(0, Math.min(6, lista.length - lista.length % 2)).map(x => `<div class="epj"><div class="m">${esc(x.modelo)}${x.motor ? ' ' + esc(x.motor) : ''}</div>
+    <div class="e">${x.orcamento ? 'Orçamento ' + k(+x.orcamento) : x.itens ? x.itens + ' itens no plano' : 'Projeto em andamento'}</div><span class="etag">${esc(goalName(x.objetivo)).toUpperCase()}</span></div>`).join('')}</div>
+    <span class="tiny" style="color:#8a8780">🔒 Projetos privados aparecem sem nome nem dono. Só o carro e o objetivo.</span>` : ''}
+  ${(S.vitCom || []).length ? `<div class="eh">Projeto aberto da comunidade</div>${S.vitCom.map(cardComunidade).join('')}
+    <button class="link" id="comunidade" style="align-self:center;font-weight:600">🏁 Ver todos os projetos da comunidade ›</button>` : ''}
+  ${cta}
+  <div class="row" style="justify-content:center;gap:6px"><span class="small mut">Já tem conta?</span><button class="link" data-mode="entrar">Entrar</button></div>`;
+}
 
 // ---------------- Login e senha ----------------
 function viewLogin() {
+  if (mostrarEntrada()) return viewEntrada();
   const signup = S.mode === 'criar';
   return `
   <div class="brand">${LOGO}</div>
@@ -447,24 +497,12 @@ function viewLogin() {
   ${lsGet('pp_vinculo') ? '<div class="card hot" style="gap:4px"><b>🔧 Um preparador quer registrar o seu carro</b><span class="small mut" style="line-height:1.4">Entre ou crie sua conta grátis para confirmar que foi ele quem preparou o seu projeto.</span></div>' : ''}
   <button class="link" id="comunidade" style="align-self:flex-start;padding:2px 0;font-weight:600">🏁 Ver projetos da comunidade ›</button>
   <div class="col" style="margin-top:8px">
-    ${signup ? `<div class="row between" style="align-items:center"><h2 style="margin:0">Criar conta</h2><button class="link" data-mode="entrar" style="padding:4px 0">‹ Voltar para entrar</button></div>` : ''}
+    ${signup ? `<div class="row between" style="align-items:center"><h2 style="margin:0">Crie sua garagem</h2><button class="link" data-mode="entrar" style="padding:4px 0">Já tenho conta</button></div>` : ''}
     ${googleBtn()}
-    ${signup ? `<label class="f">Nome<input id="nome" autocomplete="name" placeholder="Seu nome"></label>
-    <label class="f">Celular (WhatsApp)<input id="cel" autocomplete="tel" inputmode="tel" placeholder="(65) 99999-9999"></label>
-    <label class="f">CEP<input id="scep" data-cep="scid|suf" autocomplete="postal-code" inputmode="numeric" maxlength="9" placeholder="00000-000"></label>
-    <span class="tiny mut cepmsg" style="margin-top:-6px">Digite o CEP e a cidade se preenche sozinha.</span>
-    <div class="row" style="gap:8px;align-items:flex-end"><label class="f" style="flex:1">Cidade<input id="scid" autocomplete="address-level2" placeholder="Ex.: Cuiabá"></label><label class="f" style="width:96px">UF${ufSel('suf', '')}</label></div>` : ''}
     <label class="f">E-mail<input id="email" type="email" autocomplete="email" inputmode="email" placeholder="voce@email.com"></label>
     <label class="f">Senha<input id="senha" type="password" autocomplete="${signup ? 'new-password' : 'current-password'}" placeholder="mínimo 6 caracteres"></label>
-    ${signup ? `<div class="col" style="gap:8px"><span class="small mut">Você é</span>
-      <input type="hidden" id="suso" value="entusiasta">
-      <div class="usogrid">${USO_CARDS.map((u, i) => `<button type="button" class="uso ${i ? '' : 'on'}" data-uso="${u[0]}" aria-pressed="${i ? 'false' : 'true'}">${u[3]}<b>${u[1]}</b><span>${u[2]}</span></button>`).join('')}</div>
-      <span class="tiny mut" id="usohint" style="display:none">Depois do cadastro você completa os dados para aparecer para clientes da sua cidade.</span>
-    </div>
-    <label class="f">Como conheceu o prep-pro.app?<select id="scomo"><option value="">Escolha</option>${COMO.map(c => `<option>${c}</option>`).join('')}</select></label>
-    <label class="row" style="gap:12px;align-items:flex-start"><input id="sofertas" type="checkbox" checked style="width:22px;height:22px;accent-color:var(--acc);flex:none;margin-top:1px"><span class="small">Quero receber cupons e ofertas de parceiros</span></label>
-    <label class="row" style="gap:12px;align-items:flex-start"><input id="stermos" type="checkbox" style="width:22px;height:22px;accent-color:var(--acc);flex:none;margin-top:1px"><span class="small">Tenho 18 anos ou mais, li e aceito os <button class="link" id="termos" style="padding:0;font-size:inherit">Termos de Uso (EULA) e a Política de Privacidade</button></span></label>
-    <div class="card" style="gap:4px;padding:12px 14px"><span class="small"><b>Começa grátis.</b> <span class="mut">Sem cartão. Se quiser, depois conheça o PRO: os cupons dos parceiros já pagam a assinatura.</span></span></div>` : ''}
+    ${signup ? `<label class="row" style="gap:12px;align-items:flex-start"><input id="stermos" type="checkbox" style="width:22px;height:22px;accent-color:var(--acc);flex:none;margin-top:1px"><span class="small">Tenho 18 anos ou mais, li e aceito os <button class="link" id="termos" style="padding:0;font-size:inherit">Termos de Uso (EULA) e a Política de Privacidade</button></span></label>
+    <span class="tiny mut" style="margin-top:-4px">Só isso. Nome e cidade a gente pergunta depois, com o seu carro já na tela.</span>` : ''}
     <button class="btn" id="go" ${S.busy ? 'disabled' : ''}>${signup ? 'CRIAR MINHA CONTA' : 'ENTRAR'}</button>
     ${signup ? `<div class="row" style="justify-content:center;gap:6px"><span class="small mut">Já tem conta?</span><button class="link" data-mode="entrar">Entrar</button></div>`
       : `<div class="row" style="justify-content:flex-end"><button class="link" id="forgot" style="color:var(--mut)">Esqueci a senha</button></div>
@@ -481,21 +519,21 @@ function viewNewPass() {
 async function doAuth() {
   const g = id => document.getElementById(id);
   const email = g('email').value.trim(), senha = g('senha').value, criar = S.mode === 'criar';
-  if (!email || senha.length < 6) return toast('Preencha e-mail e uma senha com 6 ou mais caracteres.');
+  if (!email || senha.length < 6) { if (criar) track('cadastro_erro', { detalhe: 'campos' }); return toast('Preencha e-mail e uma senha com 6 ou mais caracteres.'); }
   let meta = null;
   if (criar) {
-    meta = { nome: g('nome').value.trim(), celular: g('cel').value.trim(), cep: g('scep').value.replace(/\D/g, ''), cidade: g('scid').value.trim(), uf: g('suf').value, perfil_uso: g('suso').value, como_conheceu: g('scomo').value, aceita_ofertas: g('sofertas').checked, termos: g('stermos').checked };
-    if (!meta.nome || !meta.celular || !meta.cidade || !meta.uf) return toast('Preencha nome, celular, cidade e UF.');
-    if (!meta.termos) return toast('Para criar a conta, aceite os termos de uso.');
-    meta.preparador = meta.perfil_uso === 'preparador' || meta.perfil_uso === 'loja';
+    meta = { termos: g('stermos').checked };
+    if (!meta.termos) { track('cadastro_erro', { detalhe: 'termos' }); return toast('Para criar a conta, marque que aceita os termos de uso.'); }
   }
   // Não redesenha a tela: assim nada do que foi digitado se perde se der erro
   const btn = g('go'), txt = btn.textContent; btn.disabled = true; btn.textContent = 'Aguarde…';
   const solta = () => { btn.disabled = false; btn.textContent = txt; };
   try {
     if (criar) {
+      track('cadastro_enviado');
       const { data, error } = await sb.auth.signUp({ email, password: senha, options: { data: meta } });
-      if (error) throw error;
+      if (error) { track('cadastro_erro', { detalhe: String(error.message || error).slice(0, 120) }); throw error; }
+      track('cadastro_ok'); S.recemCriado = true;
       px('CompleteRegistration', { content_name: 'cadastro' });
       if (!data.session) { S.mode = 'entrar'; render(); return toast('Conta criada! Confirme pelo link que chegou no seu e-mail e depois entre.'); }
       S.user = data.user;
@@ -530,6 +568,7 @@ async function loadGarage() {
   const { data, error } = await sb.from('projects').select('*, car_models(marca,modelo,versao,motor,tipo), project_items(status), project_expenses(valor_previsto,valor_realizado)').order('criado_em');
   if (error) { S.view = 'garage'; S.projects = []; render(); return fail(error); }
   S.projects = data; S.view = 'garage'; render(); loadCapas().catch(() => {});
+  if (S.recemCriado && !S.projects.length) { S.recemCriado = false; return startWizard(); }
   try {
     if (S.user.user_metadata && S.user.user_metadata.preparador && !S.prep && !localStorage.getItem('pp_prep_conv')) { localStorage.setItem('pp_prep_conv', '1'); return openPerfil(true); }
     if (new URLSearchParams(location.search).has('destaque') && S.projects.length) { history.replaceState(null, '', '/'); return abrirPedidoFoto(S.projects[0]); }
@@ -565,6 +604,7 @@ function viewGarage() {
   }).join('');
   return `
   <div class="row between"><div class="row" style="gap:8px;align-items:center"><div class="brand">${LOGO}</div>${isPro() ? '<span class="tiny" style="border:1px solid var(--acc);color:var(--acc2);border-radius:6px;padding:2px 6px;font-weight:700;letter-spacing:1px">PRO</span>' : '<button class="link" id="verplanos" style="font-size:12px;padding:4px 0">Seja PRO</button>'}</div><div class="row" style="gap:16px"><button class="link" id="perfil" style="color:var(--mut)">Perfil</button>${S.isAdmin ? `<button class="link" id="admin" style="color:var(--mut)">Admin${(S.sugNovas || 0) + (S.fotoNovas || 0) ? ` <span style="background:var(--acc);color:#fff;border-radius:9px;padding:1px 6px;font-size:11px;font-weight:700">${(S.sugNovas || 0) + (S.fotoNovas || 0)}</span>` : ''}</button>` : ''}<button class="link" id="logout">Sair</button></div></div>
+  ${S.perfil && !S.perfil.uf && S.projects.length ? `<div class="card hot" style="gap:6px"><b>📍 Complete seu perfil</b><span class="small mut" style="line-height:1.4">Com sua cidade, o app mostra preparadores, cupons e ofertas perto de você.</span><button class="btn sm" id="ircompletar" style="align-self:flex-start">COMPLETAR</button></div>` : ''}
   <h1>Minha garagem</h1>
   ${S.projects.length > 1 || (S.projects[0] && (S.projects[0].project_expenses || []).length) ? (() => { const inv = sumBy(S.projects.flatMap(p => p.project_expenses || []), e => e.valor_realizado); return `<div class="kpis"><div class="kpi"><span>Projetos e sonhos</span><b>${S.projects.length}</b></div><div class="kpi"><span>Investido até agora</span><b>${brl(inv)}</b></div></div>`; })() : ''}
   ${S.projects.length ? cards + '<button class="btn ghost" id="novo">+ Novo projeto ou sonho</button>' : `
@@ -1761,14 +1801,14 @@ async function openPerfil(prepAberto) {
   const pf = S.perfil || {}, pr = S.prep;
   let contatos = 0;
   if (pr) { const { data } = await sb.from('preparador_contatos').select('id').eq('preparador_id', S.user.id); contatos = (data || []).length; }
-  S.pf = { cep: fmtCep(pf.cep), ofertas: !!pf.aceita_ofertas, nome: pf.nome || '', celular: pf.celular || '', cidade: pf.cidade || '', uf: pf.uf || '',
+  S.pf = { cep: fmtCep(pf.cep), ofertas: !!pf.aceita_ofertas, anon: !pf.ocultar_anonimo, nome: pf.nome || '', celular: pf.celular || '', cidade: pf.cidade || '', uf: pf.uf || '',
     prep: pr ? pr.ativo : !!prepAberto, oficina: pr ? pr.nome_oficina : (pf.nome || ''), pcidade: pr ? pr.cidade : (pf.cidade || ''), puf: pr ? pr.uf : (pf.uf || ''),
     whatsapp: pr ? pr.whatsapp || '' : (pf.celular || ''), instagram: pr ? pr.instagram || '' : '', esp: pr ? (pr.especialidades || []).slice() : [], desc: pr ? pr.descricao || '' : '', contatos };
   S.view = 'perfil'; render(); window.scrollTo(0, 0);
 }
 function keepPf() {
   const g = id => document.getElementById(id), f = S.pf; if (!f || !g('pfnome')) return;
-  f.nome = g('pfnome').value; f.celular = g('pfcel').value; f.cidade = g('pfcid').value; f.uf = g('pfuf').value; f.cep = g('pfcep').value; f.prep = g('pfprep').checked; f.ofertas = g('pfofertas').checked;
+  f.nome = g('pfnome').value; f.celular = g('pfcel').value; f.cidade = g('pfcid').value; f.uf = g('pfuf').value; f.cep = g('pfcep').value; f.prep = g('pfprep').checked; f.ofertas = g('pfofertas').checked; if (g('pfanon')) f.anon = g('pfanon').checked;
   if (g('pfof')) { f.oficina = g('pfof').value; f.pcidade = g('pfpcid').value; f.puf = g('pfpuf').value; f.whatsapp = g('pfwa').value; f.instagram = g('pfig').value; f.desc = g('pfdesc').value; }
 }
 const ufSel = (id, v) => `<select id="${id}"><option value="">UF</option>${UFS.map(u => `<option ${v === u ? 'selected' : ''}>${u}</option>`).join('')}</select>`;
@@ -1783,6 +1823,7 @@ function viewPerfil() {
     <div class="row" style="gap:8px;align-items:flex-end"><label class="f" style="flex:1">Cidade<input id="pfcid" value="${esc(f.cidade)}" placeholder="Ex.: Cuiabá"></label><label class="f" style="width:96px">UF${ufSel('pfuf', f.uf)}</label></div>
     <span class="tiny mut">Sua cidade serve para mostrar preparadores perto de você.</span>
     <label class="row" style="gap:10px"><input id="pfofertas" type="checkbox" ${f.ofertas ? 'checked' : ''} style="width:22px;height:22px;accent-color:var(--acc);flex:none"><span class="small">Receber cupons e ofertas de parceiros</span></label>
+    <label class="row" style="gap:10px"><input id="pfanon" type="checkbox" ${f.anon ? 'checked' : ''} style="width:22px;height:22px;accent-color:var(--acc);flex:none"><span class="small">Mostrar meu carro de forma anônima na página inicial <span class="mut">(só modelo e objetivo)</span></span></label>
   </div>
   <button class="card pcard" id="verplanos" style="gap:4px"><div class="row between"><b>Seu plano</b><span class="tiny" style="font-weight:700;color:${isPro() ? 'var(--ok2)' : 'var(--mut)'}">${isPro() ? 'PRO' : 'GRÁTIS'}</span></div><span class="small mut">${isPro() ? (S.perfil && S.perfil.pro_ate ? 'Ativo até ' + fmtData(S.perfil.pro_ate) : 'Conta de administrador') : 'Conheça o PRO: os cupons pagam a assinatura ›'}</span></button>
   <div class="card" style="${f.prep ? 'border-color:#5A3520' : ''}">
@@ -1805,7 +1846,7 @@ function viewPerfil() {
 }
 async function savePerfil() {
   keepPf(); const f = S.pf;
-  const { error } = await sb.from('profiles').update({ nome: f.nome.trim() || null, celular: f.celular.trim() || null, cep: f.cep.replace(/\D/g, '') || null, cidade: f.cidade.trim() || null, uf: f.uf || null, aceita_ofertas: f.ofertas }).eq('id', S.user.id);
+  const { error } = await sb.from('profiles').update({ nome: f.nome.trim() || null, celular: f.celular.trim() || null, cep: f.cep.replace(/\D/g, '') || null, cidade: f.cidade.trim() || null, uf: f.uf || null, aceita_ofertas: f.ofertas, ocultar_anonimo: f.anon === false }).eq('id', S.user.id);
   if (error) return fail(error);
   if (f.prep) {
     if (!f.oficina.trim() || !f.pcidade.trim() || !f.puf) return toast('Preencha nome da oficina, cidade e UF onde atende.');
@@ -2691,7 +2732,7 @@ function showTermos() {
     <b>9. Plano PRO</b>
     <span class="small mut" style="line-height:1.5">Assinatura mensal, sem fidelidade, que pode ser cancelada a qualquer momento. O plano grátis continua disponível. Preços e benefícios podem mudar, com aviso prévio no app.</span>
     <b>10. Privacidade (LGPD)</b>
-    <span class="small mut" style="line-height:1.5">Usamos nome, celular, CEP e cidade para criar sua conta, mostrar preparadores e ofertas da sua região e, se você autorizar, enviar cupons. Os dados dos seus projetos ficam visíveis só para você, a menos que você ligue o link público. Para entender o uso do app, registramos visitas e cliques com um código aleatório guardado no seu aparelho, sem IP, nome ou e-mail. Dados de uso podem ser analisados de forma agregada e anônima para melhorar o app e as recomendações. Se você aceitar os cookies de publicidade, o Pixel da Meta registra visitas, cadastro e uso básico do app para medirmos nossos anúncios; dá para recusar no aviso de cookies. Também enviamos e-mails sobre a sua conta, com link para sair. Não vendemos seus dados. Você pode pedir acesso, correção ou exclusão a qualquer momento pelo e-mail <b>contato@prep-pro.app</b>.</span>
+    <span class="small mut" style="line-height:1.5">Usamos nome, celular, CEP e cidade para criar sua conta, mostrar preparadores e ofertas da sua região e, se você autorizar, enviar cupons. Os dados dos seus projetos ficam visíveis só para você, a menos que você ligue o link público. Para entender o uso do app, registramos visitas e cliques com um código aleatório guardado no seu aparelho, sem IP, nome ou e-mail. Dados de uso podem ser analisados de forma agregada e anônima para melhorar o app e as recomendações. O modelo do carro, o objetivo e o orçamento arredondado do seu projeto podem aparecer de forma anônima (sem nome, dono ou cidade) na página inicial; dá para desligar no seu Perfil. Se você aceitar os cookies de publicidade, o Pixel da Meta registra visitas, cadastro e uso básico do app para medirmos nossos anúncios; dá para recusar no aviso de cookies. Também enviamos e-mails sobre a sua conta, com link para sair. Não vendemos seus dados. Você pode pedir acesso, correção ou exclusão a qualquer momento pelo e-mail <b>contato@prep-pro.app</b>.</span>
     <b>11. Mudanças e foro</b>
     <span class="small mut" style="line-height:1.5">Podemos atualizar estes termos; quando isso acontecer, vamos pedir um novo aceite no app. Vale a lei brasileira, e fica eleito o foro do domicílio do usuário.</span>
     <button class="btn" id="termosok">ENTENDI</button>
@@ -2779,7 +2820,7 @@ async function loginGoogle() {
   const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } });
   if (error) { if (btn) { btn.disabled = false; btn.textContent = 'Continuar com Google'; } fail(/provider is not enabled|Unsupported provider/i.test(error.message) ? 'O login com Google ainda não foi ativado.' : error); }
 }
-const precisaCompletar = () => !!(S.perfil && (!termosOk(S.perfil) || !S.perfil.celular || !S.perfil.uf));
+const precisaCompletar = () => !!(S.perfil && !termosOk(S.perfil));
 function viewCompletar() {
   const pf = S.perfil || {}, uso = pf.perfil_uso || 'entusiasta', nome = pf.nome || (S.user.user_metadata && (S.user.user_metadata.full_name || S.user.user_metadata.name)) || '';
   return `<div class="brand">${LOGO}</div>
@@ -3096,6 +3137,7 @@ $app.addEventListener('click', async ev => {
   if (id === 'dyback') { S.dy = null; S.view = 'project'; S.tab = 'marchas'; S.phase = S.dyBack || S.phase; render(); return irParaFase(); }
   if (id === 'completar') return salvarCompletar();
   if (id === 'termos') { ev.preventDefault(); return showTermos(); }
+  if (id === 'ircompletar') { S.view = 'completar'; render(); return window.scrollTo(0, 0); }
   if (id === 'verplanos') return openPlanos();
   if (id === 'plback' || id === 'plback2') return planosBack();
   if (id === 'querpro') return querPro();
@@ -3136,7 +3178,8 @@ $app.addEventListener('click', async ev => {
   if (id === 'abdel') return deleteBanner();
   if (id === 'go') return doAuth();
   if (id === 'swap') { S.mode = S.mode === 'criar' ? 'entrar' : 'criar'; return render(); }
-  if (ds.mode) { if (S.mode !== ds.mode) { S.mode = ds.mode; render(); window.scrollTo(0, 0); if (ds.mode === 'criar') setTimeout(() => document.getElementById('nome')?.focus(), 50); } return; }
+  if (ds.ecriar) { track('clicou_criar'); S.mode = 'criar'; render(); window.scrollTo(0, 0); setTimeout(() => document.getElementById('email')?.focus(), 50); return; }
+  if (ds.mode) { if (S.mode !== ds.mode) { S.mode = ds.mode; render(); window.scrollTo(0, 0); if (ds.mode === 'criar') { track('clicou_criar'); setTimeout(() => document.getElementById('email')?.focus(), 50); } } return; }
   if (id === 'forgot') return forgot();
   if (id === 'savepass') return savePass();
   if (id === 'logout') { await sb.auth.signOut(); S.view = 'login'; S.mode = 'entrar'; window.scrollTo(0, 0); return render(); }
