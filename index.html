@@ -269,7 +269,7 @@ const TIPO_COR = { peca: ['#10273A', '#8CCBF7'], mao_de_obra: ['#3A3010', '#FFD6
 const COLORS = ['#9A2A2A','#C9A227','#2D5F94','#2E8B57','#7A4FB5','#D2691E'];
 
 const S = { user: null, view: 'loading', mode: null, projects: [], cars: [], draft: null, step: 1, P: null, tab: 'marchas', gview: 'lista', phase: null, busy: false, armed: null, form: null, pick: { brand: '', q: '' }, pickOpen: false };
-const APP_VERSION = '12.5';
+const APP_VERSION = '12.6';
 const LOGO = `<span class="lgt">PREP-PRO<b>.APP</b></span><svg class="vento" viewBox="748 84 222 152" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="11" stroke-linecap="round"><path d="M760,132 H870 a22,22 0 1 0 -22,-22"/><path d="M770,168 H930 a26,26 0 1 1 -26,26"/><path d="M760,204 H850"/></g></svg>`;
 const $app = document.getElementById('app');
 // Barra fina no topo enquanto algo carrega
@@ -509,10 +509,11 @@ function viewLogin() {
   <div class="col" style="margin-top:8px">
     ${signup ? `<div class="row between" style="align-items:center"><h2 style="margin:0">Crie sua garagem</h2><button class="link" data-mode="entrar" style="padding:4px 0">Já tenho conta</button></div>` : ''}
     ${googleBtn()}
+    ${signup ? `<label class="f">Como você se chama?<input id="nome" autocomplete="given-name" placeholder="Seu nome ou apelido" value="${esc(S.form?.nome || '')}"></label>` : ''}
     <label class="f">E-mail<input id="email" type="email" autocomplete="email" inputmode="email" placeholder="voce@email.com"></label>
     <label class="f">Senha<input id="senha" type="password" autocomplete="${signup ? 'new-password' : 'current-password'}" placeholder="mínimo 6 caracteres"></label>
     ${signup ? `<label class="row" style="gap:12px;align-items:flex-start"><input id="stermos" type="checkbox" style="width:22px;height:22px;accent-color:var(--acc);flex:none;margin-top:1px"><span class="small">Tenho 18 anos ou mais, li e aceito os <button class="link" id="termos" style="padding:0;font-size:inherit">Termos de Uso (EULA) e a Política de Privacidade</button></span></label>
-    <span class="tiny mut" style="margin-top:-4px">Só isso. Nome e cidade a gente pergunta depois, com o seu carro já na tela.</span>` : ''}
+    <span class="tiny mut" style="margin-top:-4px">Só isso. Cidade e celular a gente pergunta depois, com o seu carro já na tela.</span>` : ''}
     <div id="tsbox" style="min-height:0;display:flex;justify-content:center"></div>
     <button class="btn" id="go" ${S.busy ? 'disabled' : ''}>${signup ? 'CRIAR MINHA CONTA' : 'ENTRAR'}</button>
     ${signup ? `<div class="row" style="justify-content:center;gap:6px"><span class="small mut">Já tem conta?</span><button class="link" data-mode="entrar">Entrar</button></div>`
@@ -533,7 +534,8 @@ async function doAuth() {
   if (!email || senha.length < 6) { if (criar) track('cadastro_erro', { detalhe: 'campos' }); return toast('Preencha e-mail e uma senha com 6 ou mais caracteres.'); }
   let meta = null;
   if (criar) {
-    meta = { termos: g('stermos').checked, origem: refCadastro() || lsGet('pp_origem') || null };
+    meta = { nome: (g('nome')?.value || '').trim(), termos: g('stermos').checked, origem: refCadastro() || lsGet('pp_origem') || null };
+    if (meta.nome.length < 2) { track('cadastro_erro', { detalhe: 'nome' }); g('nome')?.focus(); return toast('Diga como você se chama, pode ser o apelido.'); }
     if (!meta.termos) { track('cadastro_erro', { detalhe: 'termos' }); return toast('Para criar a conta, marque que aceita os termos de uso.'); }
   }
   if (tsFaltando()) { if (criar) track('cadastro_erro', { detalhe: 'captcha_pendente' }); return toast('Aguarde a verificação de segurança terminar e toque de novo.'); }
@@ -636,7 +638,7 @@ function viewGarage() {
   }).join('');
   return `
   <div class="row between"><div class="row" style="gap:8px;align-items:center"><div class="brand">${LOGO}</div>${isPro() ? '<span class="tiny" style="border:1px solid var(--acc);color:var(--acc2);border-radius:6px;padding:2px 6px;font-weight:700;letter-spacing:1px">PRO</span>' : '<button class="link" id="verplanos" style="font-size:12px;padding:4px 0">Seja PRO</button>'}</div><div class="row" style="gap:16px"><button class="link" id="perfil" style="color:var(--mut)">Perfil</button>${S.isAdmin ? `<button class="link" id="admin" style="color:var(--mut)">Admin${(S.sugNovas || 0) + (S.fotoNovas || 0) ? ` <span style="background:var(--acc);color:#fff;border-radius:9px;padding:1px 6px;font-size:11px;font-weight:700">${(S.sugNovas || 0) + (S.fotoNovas || 0)}</span>` : ''}</button>` : ''}<button class="link" id="logout">Sair</button></div></div>
-  ${S.perfil && !S.perfil.uf && S.projects.length ? `<div class="card hot" style="gap:6px"><b>📍 Complete seu perfil</b><span class="small mut" style="line-height:1.4">Com sua cidade, o app mostra preparadores, cupons e ofertas perto de você.</span><button class="btn sm" id="ircompletar" style="align-self:flex-start">COMPLETAR</button></div>` : ''}
+  ${S.perfil && (!S.perfil.uf || !S.perfil.nome) && S.projects.length ? `<div class="card hot" style="gap:6px"><b>📍 Complete seu perfil</b><span class="small mut" style="line-height:1.4">Com sua cidade, o app mostra preparadores, cupons e ofertas perto de você.</span><button class="btn sm" id="ircompletar" style="align-self:flex-start">COMPLETAR</button></div>` : ''}
   <h1>Minha garagem</h1>
   ${S.projects.length > 1 || (S.projects[0] && (S.projects[0].project_expenses || []).length) ? (() => { const inv = sumBy(S.projects.flatMap(p => p.project_expenses || []), e => e.valor_realizado); return `<div class="kpis"><div class="kpi"><span>Projetos e sonhos</span><b>${S.projects.length}</b></div><div class="kpi"><span>Investido até agora</span><b>${brl(inv)}</b></div></div>`; })() : ''}
   ${S.projects.length ? cards + '<button class="btn ghost" id="novo">+ Novo projeto ou sonho</button>' : `
@@ -1632,7 +1634,7 @@ function viewMetricas() {
   ${lista('De onde vieram (visitantes)', m.origens, x => x.origem)}
   ${lista('Como conheceu (cadastro)', m.como_conheceu, x => x.origem)}
   ${lista('Links públicos mais vistos', m.links_publicos, x => x.projeto || 'projeto')}
-  <div class="card" style="gap:0;padding:4px 14px"><b style="padding:10px 0">Últimos cadastros</b>${(m.ultimos_cadastros || []).map(u => `<div class="item"><span class="nm">${esc(u.nome)}<br><span class="tiny mut">${esc([u.cidade, u.uf].filter(Boolean).join('/'))}${u.como ? ' · ' + esc(u.como) : ''}</span></span><span class="tiny mut">${new Date(u.em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span></div>`).join('')}</div>
+  <div class="card" style="gap:0;padding:4px 14px"><b style="padding:10px 0">Últimos cadastros</b>${(m.ultimos_cadastros || []).map(u => `<div class="item"><span class="nm">${esc(u.nome)}${u.sem_nome ? ' <span class="tiny mut">(e-mail)</span>' : ''}<br><span class="tiny mut">${esc([[u.cidade, u.uf].filter(Boolean).join('/'), u.como, u.projeto].filter(Boolean).join(' · ')) || 'sem projeto ainda'}</span></span><span class="tiny mut">${new Date(u.em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span></div>`).join('')}</div>
   <p class="tiny mut">Dica: ao mandar o link, use <b>prep-pro.app/?ref=nome</b> (ex.: ?ref=grupo-s10) para ver aqui de onde veio cada visita. "Direto / WhatsApp" é quem abriu o link sem origem; o WhatsApp não informa a origem.</p>`;
 }
 function posLabel(b) { if (b.posicao === 'stage') { const s = (S.adminTpl || []).find(x => x.ordem === b.stage_ordem); return s ? s.nome : 'Stage ' + b.stage_ordem; } return b.posicao === 'garagem' ? 'Garagem' : 'Aba Gastos'; }
@@ -3239,8 +3241,8 @@ $app.addEventListener('click', async ev => {
   if (id === 'abdel') return deleteBanner();
   if (id === 'go') return doAuth();
   if (id === 'swap') { S.mode = S.mode === 'criar' ? 'entrar' : 'criar'; return render(); }
-  if (ds.ecriar) { track('clicou_criar'); S.mode = 'criar'; render(); window.scrollTo(0, 0); setTimeout(() => document.getElementById('email')?.focus(), 50); return; }
-  if (ds.mode) { if (S.mode !== ds.mode) { S.mode = ds.mode; render(); window.scrollTo(0, 0); if (ds.mode === 'criar') { track('clicou_criar'); setTimeout(() => document.getElementById('email')?.focus(), 50); } } return; }
+  if (ds.ecriar) { track('clicou_criar'); S.mode = 'criar'; render(); window.scrollTo(0, 0); setTimeout(() => document.getElementById('nome')?.focus(), 50); return; }
+  if (ds.mode) { if (S.mode !== ds.mode) { S.mode = ds.mode; render(); window.scrollTo(0, 0); if (ds.mode === 'criar') { track('clicou_criar'); setTimeout(() => document.getElementById('nome')?.focus(), 50); } } return; }
   if (id === 'forgot') return forgot();
   if (id === 'savepass') return savePass();
   if (id === 'logout') { await sb.auth.signOut(); S.view = 'login'; S.mode = null; window.scrollTo(0, 0); return render(); }
