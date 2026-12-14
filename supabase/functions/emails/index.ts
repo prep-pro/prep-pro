@@ -56,6 +56,21 @@ function montar(e: any, sair: string) {
       }),
     };
   }
+  if (e.tipo === "projeto_publico") {
+    const proj = esc(x.projeto || "seu projeto"), carro = x.carro ? " (" + esc(x.carro) + ")" : "";
+    const ver = x.slug ? `${APP}/?p=${encodeURIComponent(x.slug)}&utm_source=email_publico` : `${APP}/?utm_source=email_publico`;
+    return {
+      assunto: `${x.projeto || "Seu projeto"} já está na Comunidade do prep-pro.app 🏁`,
+      html: layout({
+        titulo: `${proj} já está na Comunidade 🏁`, sub: `Valeu por mostrar o seu projeto${carro} pra galera.`,
+        corpo: `<p style="margin:0 0 14px">${nome ? nome + ", o" : "O"} seu projeto agora aparece para quem visita o prep-pro.app. ${x.sem_foto ? "Projetos <b>com foto</b> chamam muito mais atenção: coloque uma foto do carro e ele ganha destaque na vitrine." : "Ficou top! Continue lançando as peças para a galera acompanhar a evolução."}</p>
+<p style="margin:0 0 14px"><b>Quer ver o ${proj} no Instagram do @preppro.app como Projeto da Semana?</b> É só responder este e-mail com <b>SIM</b>. Se quiser, mande junto umas fotos ou vídeos do carro e o seu @ do Instagram pra gente marcar você.</p>
+<p style="margin:0 0 14px"><a href="${ver}" style="color:#FF8A3D;font-weight:bold;text-decoration:none">Ver como o projeto aparece na Comunidade ›</a></p>`,
+        passos: x.sem_foto ? ["Abra o projeto no app", "Toque em Foto do carro, no topo do projeto", "Lance as peças que você já tem"] : undefined,
+        cta: x.sem_foto ? "Colocar foto no projeto" : "Abrir meu projeto", link: `${APP}/?utm_source=email_publico`, sair,
+      }),
+    };
+  }
   const cliente = esc(x.cliente || "Um cliente"), proj = esc(x.projeto || "o projeto");
   return {
     assunto: `${cliente} marcou você como preparador do ${x.projeto || "projeto"}`,
@@ -91,8 +106,8 @@ Deno.serve(async (req) => {
   if (error) return Response.json({ erro: error.message }, { status: 500 });
   let lista: any[] = (data as any[]) || [];
   if (teste) {
-    const tipos = ["boas_vindas", "lembrete_2d", "preparador_pedido"];
-    lista = tipos.map((t) => ({ ...(lista.find((e) => e.tipo === t) || { tipo: t, nome: "Toni", extra: { projeto: "Caminhãozinho", cliente: "Toni", oficina: "Garage 16X" } }), email: teste }));
+    const tipos = ["boas_vindas", "lembrete_2d", "preparador_pedido", "projeto_publico"];
+    lista = tipos.map((t) => ({ ...(lista.find((e) => e.tipo === t) || { tipo: t, nome: "Toni", extra: { projeto: "Caminhãozinho", cliente: "Toni", oficina: "Garage 16X", slug: "6d91b9ae6f", sem_foto: true, carro: "Chevrolet S10 4.3 V6" } }), email: teste }));
   }
   const max = Number(url.searchParams.get("max") || 40); // limite por rodada (plano grátis do Resend: 100/dia)
   const res: any[] = [];

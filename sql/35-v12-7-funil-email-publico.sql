@@ -1,0 +1,1 @@
+-- v12.6/v12.7 · eventos aceita os tipos do funil (entrada_ver, entrada_rolou, clicou_criar, cadastro_enviado/ok/erro); email_log aceita projeto_publico; emails_pendentes() ganhou o e-mail 'projeto ficou público' (foto + convite para Projeto da Semana). Aplicadas via MCP.
